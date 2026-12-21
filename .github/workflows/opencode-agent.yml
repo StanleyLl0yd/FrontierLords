@@ -73,7 +73,7 @@ jobs:
           cd "$RUNNER_TEMP/agent"
 
           printf '%s\n' \
-            '{"permission":{"*":"deny"},"share":"disabled"}' \
+            '{"permission":{"*":"deny"},"share":"disabled","model":"opencode-go/deepseek-v4.1-flash","small_model":"opencode-go/deepseek-v4.1-flash"}' \
             > opencode.json
 
           timeout 600s opencode run \
