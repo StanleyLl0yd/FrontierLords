@@ -8,14 +8,17 @@ jobs:
   smoke:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
+      - name: Install official OpenCode V2 CLI
+        run: |
+          npm install --global @opencode/cli@2
+          opencode --version
       - name: Verify repository and OpenCode inference
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
-          MODEL: deepseek-v4.1-flash-free
+          MODEL: opencode/deepseek-v4.1-flash-free
         run: |
           set -euo pipefail
           test -n "$CLIENT_ID"
@@ -27,6 +30,11 @@ jobs:
           token=$(curl --fail --silent --show-error --max-time 30 https://opencode.ai/console/auth/oauth/token --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:jwt --data-urlencode "client_id=$CLIENT_ID" --data-urlencode "subject_token=$oidc" | jq -er '.access_token | strings | select(length > 0)')
           echo "::add-mask::$token"
           echo "OIDC exchange succeeded"
-          payload=$(jq -nc --arg model "$MODEL" '{model:$model,messages:[{role:"user",content:"Reply with exactly OK."}],max_tokens:128}')
-          curl --fail --silent --show-error --max-time 90 https://opencode.ai/inference/openai/v1/chat/completions -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data "$payload" | jq -e '.choices[0].message.content | strings | select(length > 0)' >/dev/null
-          echo "Free model inference succeeded"
+          mkdir -p "$RUNNER_TEMP/opencode-smoke"
+          cd "$RUNNER_TEMP/opencode-smoke"
+          export OPENCODE_API_KEY="$token"
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL CLIENT_ID oidc token
+          printf '%s\n' '{"permission":{"*":"deny"},"share":"disabled"}' > opencode.json
+          timeout 120 opencode run --standalone --model "$MODEL" "Reply with exactly OK. Do not use tools." > "$RUNNER_TEMP/opencode-reply.txt"
+          grep -Eq '^[[:space:]]*OK[[:space:]]*$' "$RUNNER_TEMP/opencode-reply.txt"
+          echo "Free model CLI inference succeeded"
