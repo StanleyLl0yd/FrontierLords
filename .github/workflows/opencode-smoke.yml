@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Install official OpenCode V2 CLI
         run: |
-          npm install --global @opencode/cli@2
+          npm install --global @opencode/cli@2.6.6
           opencode --version
 
       - name: Verify repository and OpenCode inference
@@ -42,7 +42,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/opencode-smoke"
           cd "$RUNNER_TEMP/opencode-smoke"
 
+          export OPENCODE_API_KEY="$token"
           export OPENCODE_GO_API_KEY="$token"
+
+          echo "Checking Go entitlement"
+          curl --fail-with-body --silent --show-error --max-time 30 https://opencode.ai/inference/go/v1/usage -H "Authorization: Bearer $token" | jq -e '.usage | objects'
+          echo "Checking authorized Go model catalog"
+          curl --fail-with-body --silent --show-error --max-time 30 https://opencode.ai/inference/go/v1/models -H "Authorization: Bearer $token" | jq -e '[.data[].id] | index("deepseek-v4.1-flash") != null'
           unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL CLIENT_ID oidc token
 
           printf '%s\n' '{"permission":{"*":"deny"},"share":"disabled"}' > opencode.json
