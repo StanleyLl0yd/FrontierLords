@@ -50,7 +50,7 @@ jobs:
           passed=0
           failed=0
 
-          for model in big-pickle mimo-v2.6-flash-free; do
+          for model in deepseek-v4.1-flash-free; do
             echo "::group::Testing $model"
 
             reply="$RUNNER_TEMP/opencode-$model.txt"
