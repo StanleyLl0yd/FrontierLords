@@ -1,5 +1,6 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop} from './src/game.mjs';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
+import {resolveCombat} from './src/combat.mjs';
 const el=id=>document.getElementById(id);
 const canvas=el('map'),ctx=canvas.getContext('2d');
 const colors={plains:'#719653',forest:'#305b39',hills:'#98764e',water:'#396b8e'};
@@ -30,10 +31,16 @@ function render(){
  const r=state.resources;
  el('stats').textContent='Turn '+Math.min(state.turn,30)+'/30 | Food '+r.food+' | Wood '+r.wood+'/20 | Gold '+r.gold+'/10 | Explored '+state.seen.length+'/45';
  const h=state.hero;
- el('position').textContent='Hero: '+(h.x+1)+', '+(h.y+1)+' · '+state.map[h.y][h.x]+' · Actions '+h.moves+'/3';
- for(const b of buttons)b.disabled=state.status!=='playing'||h.moves===0;
- el('gather').disabled=state.status!=='playing'||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
- el('end').disabled=state.status!=='playing';
+ el('position').textContent='Hero: '+(h.x+1)+', '+(h.y+1)+' · '+state.map[h.y][h.x]+' · Actions '+h.moves+'/3 · Level '+h.level+' · XP '+h.experience;
+ for(const b of buttons)b.disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0;
+ el('gather').disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
+ el('end').disabled=state.status!=='playing'||!!state.pendingEncounter;
+ const e=state.pendingEncounter;
+ el('fight').disabled=el('retreat').disabled=!e||state.status!=='playing';
+ if(e){
+  const result=resolveCombat({troops:state.settlement.troops,level:h.level,enemyStrength:e.strength});
+  el('encounter').textContent='Enemy strength '+e.strength+' · Your strength '+result.playerStrength+' · '+(result.victory?'Victory':'Defeat')+' predicted · Troop losses '+result.troopLosses+' · Reward '+e.rewardGold+' gold, '+e.experience+' XP';
+ }else el('encounter').textContent='No active encounter.';
  renderSettlement();
 }
 function apply(next,message){
@@ -44,6 +51,8 @@ function apply(next,message){
 for(const b of buttons)b.addEventListener('click',()=>apply(moveHero(state,...b.dataset.move.split(',').map(Number)),'Hero moved.'));
 el('gather').addEventListener('click',()=>apply(gatherFood(state),'Food gathered.'));
 el('end').addEventListener('click',()=>apply(endTurn(state),'New turn.'));
+el('fight').addEventListener('click',()=>apply(fightEncounter(state),'Encounter won.'));
+el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'Retreated.'));
 el('restart').addEventListener('click',()=>apply(newGame(),'Scenario restarted.'));
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'Construction complete.'));
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'Troop recruited.'));
