@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,moveHero,gatherFood,endTurn} from '../src/game.mjs';
+
+const directions=[[1,0],[0,1],[-1,0],[0,-1]];
+function route(state){
+ const {x,y}=state.hero;
+ const queue=[{x,y,path:[]}],visited=new Set([x+','+y]),seen=new Set(state.seen);
+ for(let i=0;i<queue.length;i++){
+  const p=queue[i];
+  if(p.path.length && !seen.has(p.x+','+p.y))return p.path;
+  for(const [dx,dy] of directions){
+   const nx=p.x+dx,ny=p.y+dy,k=nx+','+ny;
+   if(visited.has(k)||state.map[ny]?.[nx]===undefined||state.map[ny][nx]==='water')continue;
+   visited.add(k);queue.push({x:nx,y:ny,path:[...p.path,[dx,dy]]});
+  }
+ }
+ return [];
+}
+test('default scenario can be won through legal actions',()=>{
+ let state=newGame();
+ for(let turn=0;turn<30&&state.status==='playing';turn++){
+  while(state.hero.moves>0){
+   if(state.resources.food<=6){
+    const next=gatherFood(state);
+    if(next!==state){state=next;continue;}
+   }
+   if(state.seen.length>=45)break;
+   const path=route(state);
+   if(!path.length)break;
+   const next=moveHero(state,...path[0]);
+   assert.notEqual(next,state);state=next;
+  }
+  state=endTurn(state);
+ }
+ assert.equal(state.status,'victory');
+});
+test('neglecting food leads to defeat without modifying state',()=>{
+ let state=newGame();
+ for(let i=0;i<30&&state.status==='playing';i++)state=endTurn(state);
+ assert.equal(state.status,'defeat');
+ assert.equal(state.resources.food,0);
+});
