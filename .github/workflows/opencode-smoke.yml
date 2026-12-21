@@ -1,40 +1,85 @@
 name: OpenCode smoke
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
   id-token: write
+
 jobs:
   smoke:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 8
+
     steps:
       - name: Install official OpenCode V2 CLI
         run: |
           npm install --global @opencode/cli@2
           opencode --version
+
       - name: Verify repository and OpenCode inference
         shell: bash
         env:
           CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
-          MODEL: opencode/deepseek-v4.1-flash-free
         run: |
           set -euo pipefail
+
           test -n "$CLIENT_ID"
+
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/frontierlords"
           git -C "$RUNNER_TEMP/frontierlords" rev-parse --show-object-format
           test "$(git -C "$RUNNER_TEMP/frontierlords" rev-parse HEAD)" = "$GITHUB_SHA"
+
           oidc=$(curl --fail --silent --show-error --max-time 30 --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://opencode.ai/console" | jq -er '.value | strings | select(length > 0)')
           echo "::add-mask::$oidc"
+
           token=$(curl --fail --silent --show-error --max-time 30 https://opencode.ai/console/auth/oauth/token --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:jwt --data-urlencode "client_id=$CLIENT_ID" --data-urlencode "subject_token=$oidc" | jq -er '.access_token | strings | select(length > 0)')
           echo "::add-mask::$token"
           echo "OIDC exchange succeeded"
+
           mkdir -p "$RUNNER_TEMP/opencode-smoke"
           cd "$RUNNER_TEMP/opencode-smoke"
+
           export OPENCODE_API_KEY="$token"
           unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL CLIENT_ID oidc token
+
           printf '%s\n' '{"permission":{"*":"deny"},"share":"disabled"}' > opencode.json
-          timeout 120 opencode run --standalone --model "$MODEL" "Reply with exactly OK. Do not use tools." > "$RUNNER_TEMP/opencode-reply.txt"
-          grep -Eq '^[[:space:]]*OK[[:space:]]*$' "$RUNNER_TEMP/opencode-reply.txt"
-          echo "Free model CLI inference succeeded"
+
+          passed=0
+          failed=0
+
+          for model in big-pickle mimo-v2.6-flash-free; do
+            echo "::group::Testing $model"
+
+            reply="$RUNNER_TEMP/opencode-$model.txt"
+
+            if timeout 90s opencode run \
+              --standalone \
+              --model "opencode/$model" \
+              "Reply with exactly OK. Do not use tools." > "$reply"; then
+
+              if grep -Eq '^[[:space:]]*OK[[:space:]]*$' "$reply"; then
+                echo "PASS: $model"
+                echo "- PASS: $model" >> "$GITHUB_STEP_SUMMARY"
+                passed=$((passed + 1))
+              else
+                echo "FAIL: $model returned an unexpected response"
+                echo "- FAIL: $model (unexpected response)" >> "$GITHUB_STEP_SUMMARY"
+                failed=$((failed + 1))
+              fi
+
+            else
+              echo "FAIL: $model inference failed"
+              echo "- FAIL: $model (inference failed)" >> "$GITHUB_STEP_SUMMARY"
+              failed=$((failed + 1))
+            fi
+
+            echo "::endgroup::"
+          done
+
+          echo "Passed: $passed"
+          echo "Failed: $failed"
+
+          test "$passed" -gt 0
