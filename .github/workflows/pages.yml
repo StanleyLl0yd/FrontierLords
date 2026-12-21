@@ -1,0 +1,46 @@
+name: Deploy GitHub Pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/game"
+          cd "$RUNNER_TEMP/game"
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse --show-object-format)" = sha256
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test
+        working-directory: ${{ runner.temp }}/game
+      - run: test -f public/index.html
+        working-directory: ${{ runner.temp }}/game
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/game/public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

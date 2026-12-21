@@ -1,0 +1,96 @@
+name: OpenCode agent
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: opencode-agent
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Install OpenCode
+        run: npm install --global @opencode/cli@2.6.6
+
+      - name: Prepare task
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 \
+            "https://github.com/$GITHUB_REPOSITORY.git" \
+            "$RUNNER_TEMP/repository"
+
+          test "$(git -C "$RUNNER_TEMP/repository" rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f "$RUNNER_TEMP/repository/tasks/current.md"
+
+          mkdir -p "$RUNNER_TEMP/agent"
+          mkdir -p "$RUNNER_TEMP/result"
+
+          cp "$RUNNER_TEMP/repository/tasks/current.md" \
+            "$RUNNER_TEMP/agent/task.md"
+
+      - name: Generate candidate
+        shell: bash
+        env:
+          CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLIENT_ID"
+
+          oidc=$(curl -fsS --max-time 30 \
+            --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://opencode.ai/console" \
+            | jq -er '.value | strings | select(length > 0)')
+
+          echo "::add-mask::$oidc"
+
+          token=$(curl -fsS --max-time 30 \
+            https://opencode.ai/console/auth/oauth/token \
+            --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+            --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+            --data-urlencode "client_id=$CLIENT_ID" \
+            --data-urlencode "subject_token=$oidc" \
+            | jq -er '.access_token | strings | select(length > 0)')
+
+          echo "::add-mask::$token"
+
+          export OPENCODE_API_KEY="$token"
+          export OPENCODE_GO_API_KEY="$token"
+
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          unset ACTIONS_ID_TOKEN_REQUEST_URL
+          unset CLIENT_ID oidc token
+
+          cd "$RUNNER_TEMP/agent"
+
+          printf '%s\n' \
+            '{"permission":{"*":"deny"},"share":"disabled"}' \
+            > opencode.json
+
+          timeout 600s opencode run \
+            --standalone \
+            --model opencode-go/deepseek-v4.1-flash \
+            "$(cat task.md)" \
+            > "$RUNNER_TEMP/result/candidate.txt"
+
+          test -s "$RUNNER_TEMP/result/candidate.txt"
+
+          printf '%s\n' "$GITHUB_SHA" \
+            > "$RUNNER_TEMP/result/base-sha.txt"
+
+      - name: Upload candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-candidate
+          path: ${{ runner.temp }}/result/
+          retention-days: 3
+          if-no-files-found: error
