@@ -31,7 +31,7 @@ jobs:
       - name: Stage game modules
         run: |
           mkdir -p public/src
-          cp src/game.mjs src/map.mjs src/economy.mjs src/settlement.mjs src/combat.mjs public/src/
+          cp src/game.mjs src/map.mjs src/economy.mjs src/settlement.mjs src/combat.mjs src/save.mjs public/src/
         working-directory: ${{ runner.temp }}/game
       - uses: actions/upload-pages-artifact@v3
         with:

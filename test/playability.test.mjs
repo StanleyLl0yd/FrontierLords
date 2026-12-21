@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buildStructure,recruitTroop} from '../src/game.mjs';
 
 import {encounterAt} from '../src/combat.mjs';
+import {encodeSave,decodeSave} from '../src/save.mjs';
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
 function route(state){
  const {x,y}=state.hero;
@@ -41,6 +42,7 @@ test('default scenario can be won through legal actions',()=>{
   state=endTurn(state);
  }
  assert.equal(state.status,'victory');
+ assert.deepEqual(decodeSave(encodeSave(state)),state);
 });
 test('neglecting food leads to defeat without modifying state',()=>{
  let state=newGame();
