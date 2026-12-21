@@ -12,6 +12,7 @@ const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,
  confirmReplace:()=>window.confirm('Replace the unavailable or changed local save with the current game?')});
 const restored=slot.restore();
 let state=restored.state??newGame();
+el('scenario-seed').value=String(state.seed);
 const saveMessages={
  empty:'Progress saves automatically on this device.',
  restored:'Saved progress restored.',
@@ -47,7 +48,7 @@ function render(){
  marker(state.settlement.x,state.settlement.y,'⌂','#fff0c0');
  marker(state.hero.x,state.hero.y,'●','#ffce57');
  const r=state.resources;
- el('stats').textContent='Turn '+Math.min(state.turn,30)+'/30 | Food '+r.food+' | Wood '+r.wood+'/20 | Gold '+r.gold+'/10 | Explored '+state.seen.length+'/45';
+ el('stats').textContent='Map '+state.seed+' | Turn '+Math.min(state.turn,30)+'/30 | Food '+r.food+' | Wood '+r.wood+'/20 | Gold '+r.gold+'/10 | Explored '+state.seen.length+'/45';
  const h=state.hero;
  el('position').textContent='Hero: '+(h.x+1)+', '+(h.y+1)+' · '+state.map[h.y][h.x]+' · Actions '+h.moves+' (next turn '+(3+h.upgrades.scout)+') · Level '+h.level+' · XP '+h.experience;
  for(const b of buttons)b.disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0;
@@ -76,7 +77,9 @@ el('fight').addEventListener('click',()=>apply(fightEncounter(state),'Encounter 
 el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'Retreated.'));
 el('save-now').addEventListener('click',()=>persistSave(true));
 el('restart').addEventListener('click',()=>{
- if(window.confirm('Start a new game? Current game progress will be replaced.'))apply(newGame(),'Scenario restarted.');
+ const input=el('scenario-seed'),seed=input.valueAsNumber;
+ if(!Number.isInteger(seed)||seed<0||seed>0xffffffff){el('message').textContent='Enter a valid map seed.';return;}
+ if(window.confirm('Start a new game? Current game progress will be replaced.'))apply(newGame(seed),'Scenario started.');
 });
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'Construction complete.'));
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'Hero upgraded.'));
