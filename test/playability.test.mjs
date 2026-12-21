@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,moveHero,gatherFood,endTurn} from '../src/game.mjs';
+import {newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buildStructure,recruitTroop} from '../src/game.mjs';
 
+import {encounterAt} from '../src/combat.mjs';
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
 function route(state){
  const {x,y}=state.hero;
@@ -12,6 +13,8 @@ function route(state){
   for(const [dx,dy] of directions){
    const nx=p.x+dx,ny=p.y+dy,k=nx+','+ny;
    if(visited.has(k)||state.map[ny]?.[nx]===undefined||state.map[ny][nx]==='water')continue;
+   const encounter=encounterAt(state.seed,nx,ny);
+   if(encounter&&!state.resolvedEncounters.includes(k)&&encounter.strength>2*(state.hero.level+state.settlement.troops))continue;
    visited.add(k);queue.push({x:nx,y:ny,path:[...p.path,[dx,dy]]});
   }
  }
@@ -20,6 +23,9 @@ function route(state){
 test('default scenario can be won through legal actions',()=>{
  let state=newGame();
  for(let turn=0;turn<30&&state.status==='playing';turn++){
+  if(state.settlement.buildings.farm===0)state=buildStructure(state,'farm');
+  if(state.settlement.buildings.barracks===0)state=buildStructure(state,'barracks');
+  if(state.resources.food>=8)state=recruitTroop(state);
   while(state.hero.moves>0){
    if(state.resources.food<=6){
     const next=gatherFood(state);
@@ -30,6 +36,7 @@ test('default scenario can be won through legal actions',()=>{
    if(!path.length)break;
    const next=moveHero(state,...path[0]);
    assert.notEqual(next,state);state=next;
+   if(state.pendingEncounter)state=fightEncounter(state);
   }
   state=endTurn(state);
  }
