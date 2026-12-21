@@ -42,7 +42,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/opencode-smoke"
           cd "$RUNNER_TEMP/opencode-smoke"
 
-          export OPENCODE_API_KEY="$token"
+          export OPENCODE_GO_API_KEY="$token"
           unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL CLIENT_ID oidc token
 
           printf '%s\n' '{"permission":{"*":"deny"},"share":"disabled"}' > opencode.json
@@ -50,14 +50,14 @@ jobs:
           passed=0
           failed=0
 
-          for model in deepseek-v4.1-flash-free; do
+          for model in deepseek-v4.1-flash; do
             echo "::group::Testing $model"
 
             reply="$RUNNER_TEMP/opencode-$model.txt"
 
             if timeout 90s opencode run \
               --standalone \
-              --model "opencode/$model" \
+              --model "opencode-go/$model" \
               "Reply with exactly OK. Do not use tools." > "$reply"; then
 
               if grep -Eq '^[[:space:]]*OK[[:space:]]*$' "$reply"; then
