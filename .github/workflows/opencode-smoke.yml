@@ -1,0 +1,32 @@
+name: OpenCode smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify repository and OpenCode inference
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
+          MODEL: deepseek-v4.1-flash-free
+        run: |
+          set -euo pipefail
+          test -n "$CLIENT_ID"
+          git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/frontierlords"
+          git -C "$RUNNER_TEMP/frontierlords" rev-parse --show-object-format
+          test "$(git -C "$RUNNER_TEMP/frontierlords" rev-parse HEAD)" = "$GITHUB_SHA"
+          oidc=$(curl --fail --silent --show-error --max-time 30 --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://opencode.ai/console" | jq -er '.value | strings | select(length > 0)')
+          echo "::add-mask::$oidc"
+          token=$(curl --fail --silent --show-error --max-time 30 https://opencode.ai/console/auth/oauth/token --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:jwt --data-urlencode "client_id=$CLIENT_ID" --data-urlencode "subject_token=$oidc" | jq -er '.access_token | strings | select(length > 0)')
+          echo "::add-mask::$token"
+          echo "OIDC exchange succeeded"
+          payload=$(jq -nc --arg model "$MODEL" '{model:$model,messages:[{role:"user",content:"Reply with exactly OK."}],max_tokens:128}')
+          curl --fail --silent --show-error --max-time 90 https://opencode.ai/inference/openai/v1/chat/completions -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data "$payload" | jq -e '.choices[0].message.content | strings | select(length > 0)' >/dev/null
+          echo "Free model inference succeeded"
