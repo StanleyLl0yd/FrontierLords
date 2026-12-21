@@ -51,7 +51,7 @@ jobs:
           curl --fail-with-body --silent --show-error --max-time 30 https://opencode.ai/inference/go/v1/models -H "Authorization: Bearer $token" | jq -e '[.data[].id] | index("deepseek-v4.1-flash") != null'
           unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL CLIENT_ID oidc token
 
-          printf '%s\n' '{"permission":{"*":"deny"},"share":"disabled"}' > opencode.json
+          printf '%s\n' '{"permission":{"*":"deny"},"share":"disabled","model":"opencode-go/deepseek-v4.1-flash","small_model":"opencode-go/deepseek-v4.1-flash"}' > opencode.json
 
           passed=0
           failed=0
