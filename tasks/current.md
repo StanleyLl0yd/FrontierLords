@@ -1,6 +1,5 @@
-# M2 hero upgrade choices
-Return one JSON object only, with keys "src/game.mjs" and "src/combat.mjs" and string values containing complete replacement source. No external tools, no markdown. Preserve all existing exported APIs and behavior when upgrades are zero. Add hero.upgrades={command:0,scout:0} to newGame. Levels continue to advance automatically by experience, up to 5; each earned level grants one unspent upgrade point. Export heroUpgradePoints(state) returning level minus 1 minus used ranks. Export chooseHeroUpgrade(state,type) supporting only 'command' and 'scout', immutable, no-op for unknown type, no points, pending encounter, terminal state. Command adds +1 combat strength per rank (no change to troop-loss formula); add optional command=0 argument to resolveCombat input, validate integer 0..4, and use it in player strength. Scout adds +1 action per rank, awarded only when endTurn resets moves, not immediately on purchase. Export predictEncounter(state) returning null when no pending encounter and otherwise the resolveCombat result with command included. fightEncounter must use the same prediction. Keep retreat, rewards, duplicate protection, and all other behavior unchanged. No network or dependencies. Keep concise English comments. Current source:
---- src/game.mjs ---
+# M3 versioned local saves
+Return only full contents of a new src/save.mjs ES module. Do not edit any other file or use tools. Implement export const SAVE_VERSION=1, export function encodeSave(state) -> JSON string (throws on invalid state), export function decodeSave(text) -> restored game state (throws on invalid input). No storage or browser APIs; no network, dependencies, eval, or arbitrary object merging. Import newGame from './game.mjs' and encounterAt from './combat.mjs'. Save envelope exactly {version:1,state:{seed,turn,hero,settlement,resources,seen,pendingEncounter,resolvedEncounters,status}}. Exclude map; reconstruct deterministic map via newGame(seed). Strictly bound text <= 32768 chars before JSON.parse. Reject non-string, malformed JSON, unknown version, arrays/nonobjects where objects expected, unknown/missing fields, non-integers/range violations. Rebuild only explicitly validated fields. Validate seed uint32, turn 1..31 (playing max 30), status playing/victory/defeat, hero x/y 0..10 traversable, moves 0..3+scout, XP 0..605, level=min(5,1+floor(XP/5)), command/scout each 0..4 and sum <=level-1. Settlement fixed x/y 5,5, buildings farm/lumberMill/barracks 0..3, troops 0..3*barracks. Resources nonnegative safe integers <=10000, not require positive food when playing (last recruitment may spend down to zero). Seen/resolved arrays bounded length 121, unique canonical 'x,y' coordinates 0..10. Seen contains 3x3 in-bounds reveal around both settlement and hero. Each resolved tile seen, traversable, encounterAt non-null; XP equals sum of resolved encounter experience; no duplicate rewards. Pending is null or exact object {strength,rewardGold,experience,x,y,fromX,fromY}; only playing, position equals hero, from adjacent traversable and seen, target unresolved, stats match encounterAt. Terminal victory requires resources and exploration objective satisfied, food>0, turn>=2; defeat may be from combat before turn limit or endTurn. Encode by projecting exact fields and validating via decode; preserve valid state exactly in round-trip including pending and upgrades and terminal. Exclude map from saved representation, reject an altered input map if encoding by comparing to regenerated map. No unbounded allocations; errors should be simple and not include raw user data. Keep concise. Current game source:
 import { createMap } from './map.mjs';
 import { resolveProduction } from './economy.mjs';
 import { encounterAt, resolveCombat } from './combat.mjs';
@@ -17,10 +16,14 @@ function reveal(map, seen, x, y) {
   }
   return [...next];
 }
+function heroUpgrades(state) {
+  // Older states default to zero ranks.
+  return {command:0,scout:0,...state.hero.upgrades};
+}
 export function newGame(seed=42) {
   const map=createMap(11,11,seed);
   const x=5,y=5;
-  return {seed,map,turn:1,hero:{x,y,moves:3,level:1,experience:0},settlement:{...createSettlement(),x,y},
+  return {seed,map,turn:1,hero:{x,y,moves:3,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
     pendingEncounter:null,resolvedEncounters:[],status:'playing'};
 }
@@ -46,12 +49,25 @@ export function buildStructure(state,type) {
 export function recruitTroop(state) {
   return state.status==='playing' && !state.pendingEncounter ? applySettlementOrder(state,recruit(state.settlement,state.resources)) : state;
 }
+export function heroUpgradePoints(state) {
+  const upgrades=heroUpgrades(state);
+  return state.hero.level-1-upgrades.command-upgrades.scout;
+}
+export function chooseHeroUpgrade(state,type) {
+  if (state.status!=='playing' || state.pendingEncounter || (type!=='command' && type!=='scout') ||
+      heroUpgradePoints(state)<=0) return state;
+  const upgrades=heroUpgrades(state);
+  // Spend one earned point without mutating the existing state.
+  return {...state,hero:{...state.hero,upgrades:{...upgrades,[type]:upgrades[type]+1}}};
+}
 export function endTurn(state) {
   if (state.status!=='playing' || state.pendingEncounter) return state;
   const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
   const won=state.seen.length>=45 && resources.wood>=20 && resources.gold>=10;
   const status=resources.food===0?'defeat':won?'victory':state.turn>=TURN_LIMIT?'defeat':'playing';
-  return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves:3}};
+  // Scout actions are granted only on the turn reset.
+  const moves=3+heroUpgrades(state).scout;
+  return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves}};
 }
 export function gatherFood(state) {
   if(state.status!=='playing' || state.pendingEncounter || state.hero.moves===0) return state;
@@ -60,13 +76,20 @@ export function gatherFood(state) {
   return {...state,hero:{...state.hero,moves:state.hero.moves-1},
     resources:{...state.resources,food:state.resources.food+3}};
 }
+export function predictEncounter(state) {
+  if (!state.pendingEncounter) return null;
+  const pending=state.pendingEncounter;
+  // Prediction includes the hero's command rank.
+  return resolveCombat({troops:state.settlement.troops,level:state.hero.level,
+    enemyStrength:pending.strength,command:heroUpgrades(state).command});
+}
 export function fightEncounter(state) {
   if (state.status!=='playing' || !state.pendingEncounter) return state;
   const pending=state.pendingEncounter;
   const coordinate=key(pending.x,pending.y);
   if (state.resolvedEncounters.includes(coordinate)) return {...state,pendingEncounter:null};
   const troops=state.settlement.troops;
-  const outcome=resolveCombat({troops,level:state.hero.level,enemyStrength:pending.strength});
+  const outcome=predictEncounter(state);
   const settlement={...state.settlement,troops:troops-outcome.troopLosses};
   if (!outcome.victory) return {...state,settlement,pendingEncounter:null,status:'defeat'};
   const experience=state.hero.experience+pending.experience;
@@ -79,8 +102,7 @@ export function retreatEncounter(state) {
   const {fromX,fromY}=state.pendingEncounter;
   return {...state,hero:{...state.hero,x:fromX,y:fromY},pendingEncounter:null};
 }
-
---- src/combat.mjs ---
+Current combat source:
 const MAX_UINT32 = 0xffffffff;
 
 function assertIntegerInRange(value, min, max, name) {
@@ -136,12 +158,14 @@ export function resolveCombat(input) {
     throw new RangeError('resolveCombat expects an object with troops, level, and enemyStrength');
   }
 
-  const { troops, level, enemyStrength } = input;
+  const { troops, level, enemyStrength, command = 0 } = input;
   assertIntegerInRange(troops, 0, 9, 'troops');
   assertIntegerInRange(level, 1, 5, 'level');
   assertIntegerInRange(enemyStrength, 2, 8, 'enemyStrength');
+  assertIntegerInRange(command, 0, 4, 'command');
 
-  const playerStrength = 2 * level + 2 * troops;
+  // Command adds to player strength only; troop losses keep their formula.
+  const playerStrength = 2 * level + 2 * troops + command;
   const victory = playerStrength >= enemyStrength;
   const troopLosses = victory
     ? Math.min(troops, Math.floor(enemyStrength / 4))
