@@ -1,11 +1,11 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter} from './src/game.mjs';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {resolveCombat} from './src/combat.mjs';
 const el=id=>document.getElementById(id);
 const canvas=el('map'),ctx=canvas.getContext('2d');
 const colors={plains:'#719653',forest:'#305b39',hills:'#98764e',water:'#396b8e'};
 const buttons=[...document.querySelectorAll('[data-move]')];
 const buildButtons=[...document.querySelectorAll('[data-build]')];
+const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
 let state=newGame();
 function renderSettlement(){
  const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
@@ -31,14 +31,16 @@ function render(){
  const r=state.resources;
  el('stats').textContent='Turn '+Math.min(state.turn,30)+'/30 | Food '+r.food+' | Wood '+r.wood+'/20 | Gold '+r.gold+'/10 | Explored '+state.seen.length+'/45';
  const h=state.hero;
- el('position').textContent='Hero: '+(h.x+1)+', '+(h.y+1)+' · '+state.map[h.y][h.x]+' · Actions '+h.moves+'/3 · Level '+h.level+' · XP '+h.experience;
+ el('position').textContent='Hero: '+(h.x+1)+', '+(h.y+1)+' · '+state.map[h.y][h.x]+' · Actions '+h.moves+' (next turn '+(3+h.upgrades.scout)+') · Level '+h.level+' · XP '+h.experience;
  for(const b of buttons)b.disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0;
  el('gather').disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
  el('end').disabled=state.status!=='playing'||!!state.pendingEncounter;
+ el('upgrade-points').textContent='Available points: '+heroUpgradePoints(state)+' · Command '+h.upgrades.command+' · Scout '+h.upgrades.scout;
+ for(const b of upgradeButtons)b.disabled=chooseHeroUpgrade(state,b.dataset.upgrade)===state;
  const e=state.pendingEncounter;
  el('fight').disabled=el('retreat').disabled=!e||state.status!=='playing';
  if(e){
-  const result=resolveCombat({troops:state.settlement.troops,level:h.level,enemyStrength:e.strength});
+  const result=predictEncounter(state);
   el('encounter').textContent='Enemy strength '+e.strength+' · Your strength '+result.playerStrength+' · '+(result.victory?'Victory':'Defeat')+' predicted · Troop losses '+result.troopLosses+' · Reward '+e.rewardGold+' gold, '+e.experience+' XP';
  }else el('encounter').textContent='No active encounter.';
  renderSettlement();
@@ -55,6 +57,7 @@ el('fight').addEventListener('click',()=>apply(fightEncounter(state),'Encounter 
 el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'Retreated.'));
 el('restart').addEventListener('click',()=>apply(newGame(),'Scenario restarted.'));
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'Construction complete.'));
+for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'Hero upgraded.'));
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'Troop recruited.'));
 canvas.addEventListener('click',e=>{
  const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*state.map[0].length/r.width),y=Math.floor((e.clientY-r.top)*state.map.length/r.height);

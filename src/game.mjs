@@ -14,10 +14,14 @@ function reveal(map, seen, x, y) {
   }
   return [...next];
 }
+function heroUpgrades(state) {
+  // Older states default to zero ranks.
+  return {command:0,scout:0,...state.hero.upgrades};
+}
 export function newGame(seed=42) {
   const map=createMap(11,11,seed);
   const x=5,y=5;
-  return {seed,map,turn:1,hero:{x,y,moves:3,level:1,experience:0},settlement:{...createSettlement(),x,y},
+  return {seed,map,turn:1,hero:{x,y,moves:3,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
     pendingEncounter:null,resolvedEncounters:[],status:'playing'};
 }
@@ -43,12 +47,25 @@ export function buildStructure(state,type) {
 export function recruitTroop(state) {
   return state.status==='playing' && !state.pendingEncounter ? applySettlementOrder(state,recruit(state.settlement,state.resources)) : state;
 }
+export function heroUpgradePoints(state) {
+  const upgrades=heroUpgrades(state);
+  return state.hero.level-1-upgrades.command-upgrades.scout;
+}
+export function chooseHeroUpgrade(state,type) {
+  if (state.status!=='playing' || state.pendingEncounter || (type!=='command' && type!=='scout') ||
+      heroUpgradePoints(state)<=0) return state;
+  const upgrades=heroUpgrades(state);
+  // Spend one earned point without mutating the existing state.
+  return {...state,hero:{...state.hero,upgrades:{...upgrades,[type]:upgrades[type]+1}}};
+}
 export function endTurn(state) {
   if (state.status!=='playing' || state.pendingEncounter) return state;
   const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
   const won=state.seen.length>=45 && resources.wood>=20 && resources.gold>=10;
   const status=resources.food===0?'defeat':won?'victory':state.turn>=TURN_LIMIT?'defeat':'playing';
-  return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves:3}};
+  // Scout actions are granted only on the turn reset.
+  const moves=3+heroUpgrades(state).scout;
+  return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves}};
 }
 export function gatherFood(state) {
   if(state.status!=='playing' || state.pendingEncounter || state.hero.moves===0) return state;
@@ -57,13 +74,20 @@ export function gatherFood(state) {
   return {...state,hero:{...state.hero,moves:state.hero.moves-1},
     resources:{...state.resources,food:state.resources.food+3}};
 }
+export function predictEncounter(state) {
+  if (!state.pendingEncounter) return null;
+  const pending=state.pendingEncounter;
+  // Prediction includes the hero's command rank.
+  return resolveCombat({troops:state.settlement.troops,level:state.hero.level,
+    enemyStrength:pending.strength,command:heroUpgrades(state).command});
+}
 export function fightEncounter(state) {
   if (state.status!=='playing' || !state.pendingEncounter) return state;
   const pending=state.pendingEncounter;
   const coordinate=key(pending.x,pending.y);
   if (state.resolvedEncounters.includes(coordinate)) return {...state,pendingEncounter:null};
   const troops=state.settlement.troops;
-  const outcome=resolveCombat({troops,level:state.hero.level,enemyStrength:pending.strength});
+  const outcome=predictEncounter(state);
   const settlement={...state.settlement,troops:troops-outcome.troopLosses};
   if (!outcome.victory) return {...state,settlement,pendingEncounter:null,status:'defeat'};
   const experience=state.hero.experience+pending.experience;
