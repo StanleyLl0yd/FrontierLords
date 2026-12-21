@@ -53,12 +53,14 @@ export function resolveCombat(input) {
     throw new RangeError('resolveCombat expects an object with troops, level, and enemyStrength');
   }
 
-  const { troops, level, enemyStrength } = input;
+  const { troops, level, enemyStrength, command = 0 } = input;
   assertIntegerInRange(troops, 0, 9, 'troops');
   assertIntegerInRange(level, 1, 5, 'level');
   assertIntegerInRange(enemyStrength, 2, 8, 'enemyStrength');
+  assertIntegerInRange(command, 0, 4, 'command');
 
-  const playerStrength = 2 * level + 2 * troops;
+  // Command adds to player strength only; troop losses keep their formula.
+  const playerStrength = 2 * level + 2 * troops + command;
   const victory = playerStrength >= enemyStrength;
   const troopLosses = victory
     ? Math.min(troops, Math.floor(enemyStrength / 4))
