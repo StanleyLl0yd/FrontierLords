@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>Frontier Lords</title><link rel="stylesheet" href="style.css"></head>
+<body><main><header><h1>Frontier Lords</h1><p>Explore the frontier. Keep your settlement alive.</p></header>
+<section id="stats" aria-live="polite"></section>
+<div class="layout"><section><canvas id="map" width="550" height="550" aria-label="Frontier terrain map"></canvas><p class="legend">Green: plains · Dark green: forest · Brown: hills · Blue: water · Black: unexplored</p></section>
+<aside><h2>Hero orders</h2><p id="position"></p><div class="directions"><button data-move="0,-1">North</button><button data-move="-1,0">West</button><button data-move="1,0">East</button><button data-move="0,1">South</button></div><button id="gather">Gather food (+3)</button><button id="end">End turn</button><h2>Objective</h2><p>Explore 45 tiles, collect 20 wood and 10 gold within 30 turns. Keep food above zero. Each turn: −1 food, +2 wood, +1 gold.</p><p id="message" role="status"></p><button id="restart">Restart scenario</button></aside></div></main><script type="module" src="app.mjs"></script></body></html>
