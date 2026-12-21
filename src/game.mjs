@@ -1,6 +1,8 @@
 import { createMap } from './map.mjs';
 import { resolveProduction } from './economy.mjs';
 
+import { createSettlement, build, recruit, settlementProduction, settlementUpkeep } from './settlement.mjs';
+
 const TURN_LIMIT = 30;
 const key = (x,y) => x + ',' + y;
 const inside = (map,x,y) => y >= 0 && y < map.length && x >= 0 && x < map[0].length;
@@ -14,7 +16,7 @@ function reveal(map, seen, x, y) {
 export function newGame(seed=42) {
   const map=createMap(11,11,seed);
   const x=5,y=5;
-  return {seed,map,turn:1,hero:{x,y,moves:3},settlement:{x,y},
+  return {seed,map,turn:1,hero:{x,y,moves:3},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
     status:'playing'};
 }
@@ -26,9 +28,18 @@ export function moveHero(state,dx,dy) {
   const seen=reveal(state.map,state.seen,x,y);
   return {...state,hero:{x,y,moves:state.hero.moves-1},seen};
 }
+function applySettlementOrder(state,result) {
+  return result.ok ? {...state,settlement:result.settlement,resources:result.resources} : state;
+}
+export function buildStructure(state,type) {
+  return state.status==='playing' ? applySettlementOrder(state,build(state.settlement,state.resources,type)) : state;
+}
+export function recruitTroop(state) {
+  return state.status==='playing' ? applySettlementOrder(state,recruit(state.settlement,state.resources)) : state;
+}
 export function endTurn(state) {
   if (state.status!=='playing') return state;
-  const resources=resolveProduction(state.resources,{food:3,wood:2,gold:1},{food:4,wood:0,gold:0});
+  const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
   const won=state.seen.length>=45 && resources.wood>=20 && resources.gold>=10;
   const status=resources.food===0?'defeat':won?'victory':state.turn>=TURN_LIMIT?'defeat':'playing';
   return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves:3}};
