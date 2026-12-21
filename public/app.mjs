@@ -1,12 +1,30 @@
 import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
+import {encodeSave,decodeSave} from './src/save.mjs';
+import {createSaveSlot} from './save-slot.mjs';
 const el=id=>document.getElementById(id);
 const canvas=el('map'),ctx=canvas.getContext('2d');
 const colors={plains:'#719653',forest:'#305b39',hills:'#98764e',water:'#396b8e'};
 const buttons=[...document.querySelectorAll('[data-move]')];
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
-let state=newGame();
+const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,decode:decodeSave,
+ confirmReplace:()=>window.confirm('Replace the unavailable or changed local save with the current game?')});
+const restored=slot.restore();
+let state=restored.state??newGame();
+const saveMessages={
+ empty:'Progress saves automatically on this device.',
+ restored:'Saved progress restored.',
+ unreadable:'Could not restore the save. Autosave paused; use Save now to replace it.',
+ conflict:'Save changed in another tab. Reload or use Save now to replace it.',
+ saved:'Progress saved on this device.',
+ failed:'Could not save progress. Your game continues; try Save now again.'
+};
+el('save-status').textContent=saveMessages[restored.status];
+function persistSave(explicit=false){
+ const result=slot.save(state,explicit);
+ if(saveMessages[result])el('save-status').textContent=saveMessages[result];
+}
 function renderSettlement(){
  const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
  el('production').textContent='Production: +'+p.food+' food, +'+p.wood+' wood, +'+p.gold+' gold / turn';
@@ -48,6 +66,7 @@ function render(){
 function apply(next,message){
  const changed=next!==state;state=next;
  el('message').textContent=state.status==='victory'?'Victory! Frontier secured.':state.status==='defeat'?'Defeat. Your expedition has ended.':changed?message:'Action unavailable.';
+ if(changed)persistSave();
  render();
 }
 for(const b of buttons)b.addEventListener('click',()=>apply(moveHero(state,...b.dataset.move.split(',').map(Number)),'Hero moved.'));
@@ -55,7 +74,10 @@ el('gather').addEventListener('click',()=>apply(gatherFood(state),'Food gathered
 el('end').addEventListener('click',()=>apply(endTurn(state),'New turn.'));
 el('fight').addEventListener('click',()=>apply(fightEncounter(state),'Encounter won.'));
 el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'Retreated.'));
-el('restart').addEventListener('click',()=>apply(newGame(),'Scenario restarted.'));
+el('save-now').addEventListener('click',()=>persistSave(true));
+el('restart').addEventListener('click',()=>{
+ if(window.confirm('Start a new game? Current game progress will be replaced.'))apply(newGame(),'Scenario restarted.');
+});
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'Construction complete.'));
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'Hero upgraded.'));
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'Troop recruited.'));
@@ -63,4 +85,6 @@ canvas.addEventListener('click',e=>{
  const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*state.map[0].length/r.width),y=Math.floor((e.clientY-r.top)*state.map.length/r.height);
  apply(moveHero(state,x-state.hero.x,y-state.hero.y),'Hero moved.');
 });
+if(state.status==='victory')el('message').textContent='Victory! Frontier secured.';
+if(state.status==='defeat')el('message').textContent='Defeat. Your expedition has ended.';
 render();
