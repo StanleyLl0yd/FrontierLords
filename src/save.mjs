@@ -1,8 +1,9 @@
-import { newGame, RIVAL_GOAL } from './game.mjs?v=4';
+import { newGame, RIVAL_GOAL, RIVAL_ACCELERATION_TURN } from './game.mjs?v=5';
 import { encounterAt } from './combat.mjs';
 
 export const SAVE_VERSION = 1;
-export const RIVAL_SAVE_VERSION = 2;
+const LEGACY_RIVAL_SAVE_VERSION = 2;
+export const RIVAL_SAVE_VERSION = 3;
 
 const MAX_TEXT = 32768;
 const MAX_CELL = 10;
@@ -118,7 +119,7 @@ function requireReveal(seen, x, y) {
   }
 }
 
-function normalizeState(raw, gameInput, rivalMode) {
+function normalizeState(raw, gameInput, rivalMode, legacyRival = false) {
   const keys=gameInput ? GAME_KEYS : STATE_KEYS;
   exact(raw, rivalMode ? [...keys,'rival'] : keys);
 
@@ -187,7 +188,8 @@ function normalizeState(raw, gameInput, rivalMode) {
   let rival;
   if(rivalMode){
     const claims=parseCoordinateList(raw.rival);
-    if(claims.items.length>Math.min(turn-1,RIVAL_GOAL))invalid();
+    const maxClaims = turn-1+(legacyRival?0:Math.max(0,turn-RIVAL_ACCELERATION_TURN));
+    if(claims.items.length>Math.min(maxClaims,RIVAL_GOAL))invalid();
     for(const tile of claims.items){
       if(map[tile.y][tile.x]==='water'||tile.text==='5,5')invalid();
       if(tile.text===key(hero.x,hero.y)&&!pendingEncounter&&status!=='defeat')invalid();
@@ -291,8 +293,8 @@ export function decodeSave(text) {
     if (typeof text !== 'string' || text.length > MAX_TEXT) invalid();
     const envelope = JSON.parse(text);
     exact(envelope, ENVELOPE_KEYS);
-    if (envelope.version !== SAVE_VERSION && envelope.version !== RIVAL_SAVE_VERSION) invalid();
-    return normalizeState(envelope.state, false, envelope.version===RIVAL_SAVE_VERSION);
+    if (![SAVE_VERSION, LEGACY_RIVAL_SAVE_VERSION, RIVAL_SAVE_VERSION].includes(envelope.version)) invalid();
+    return normalizeState(envelope.state, false, envelope.version!==SAVE_VERSION, envelope.version===LEGACY_RIVAL_SAVE_VERSION);
   } catch {
     throw new Error('invalid save');
   }

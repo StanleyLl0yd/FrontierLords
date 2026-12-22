@@ -5,12 +5,12 @@ import {newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buil
 import {encounterAt} from '../src/combat.mjs';
 import {encodeSave,decodeSave} from '../src/save.mjs';
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
-function route(state){
+function route(state,target){
  const {x,y}=state.hero;
  const queue=[{x,y,path:[]}],visited=new Set([x+','+y]),seen=new Set(state.seen);
  for(let i=0;i<queue.length;i++){
   const p=queue[i];
-  if(p.path.length && !seen.has(p.x+','+p.y))return p.path;
+  if(p.path.length && (target?target.has(p.x+','+p.y):!seen.has(p.x+','+p.y)))return p.path;
   for(const [dx,dy] of directions){
    const nx=p.x+dx,ny=p.y+dy,k=nx+','+ny;
    if(visited.has(k)||state.map[ny]?.[nx]===undefined||state.map[ny][nx]==='water')continue;
@@ -26,14 +26,16 @@ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])te
  for(let turn=0;turn<30&&state.status==='playing';turn++){
   if(state.settlement.buildings.farm===0)state=buildStructure(state,'farm');
   if(state.settlement.buildings.barracks===0)state=buildStructure(state,'barracks');
-  if(state.resources.food>=8)state=recruitTroop(state);
+  if(state.resources.food>=8&&(!rival||state.settlement.troops<1))state=recruitTroop(state);
   while(state.hero.moves>0){
    if(state.resources.food<=6){
     const next=gatherFood(state);
     if(next!==state){state=next;continue;}
    }
-   if(state.seen.length>=45)break;
-   const path=route(state);
+   const visibleClaims=new Set((state.rival??[]).filter(k=>state.seen.includes(k)));
+   const counter=visibleClaims.size?route(state,visibleClaims):[];
+   if(state.seen.length>=45&&!counter.length)break;
+   const path=counter.length?counter:route(state);
    if(!path.length)break;
    const next=moveHero(state,...path[0]);
    assert.notEqual(next,state);state=next;

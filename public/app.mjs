@@ -1,8 +1,8 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL} from './src/game.mjs?v=4';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/game.mjs?v=5';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {encodeSave,decodeSave} from './src/save.mjs?v=4';
+import {encodeSave,decodeSave} from './src/save.mjs?v=5';
 import {createSaveSlot} from './save-slot.mjs';
-import {translate} from './i18n.mjs?v=4';
+import {translate} from './i18n.mjs?v=5';
 const el=id=>document.getElementById(id);
 if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')){
  const notice=el('message');
@@ -90,7 +90,7 @@ function render(){
   if(seen.has(k)){const [x,y]=k.split(',').map(Number);marker(x,y,'×','#fff');}
  }
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
- if(state.rival)el('rival-status').textContent=t('Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. Explore land to block expansion; enter rival tiles to reclaim them.',state.rival.length,RIVAL_GOAL);
+ if(state.rival)el('rival-status').textContent=t('Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. From turn {2}, the rival claims up to two tiles per turn and can start a new frontier if blocked. Reclaim rival tiles by entering them.',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
  const table=el('text-map'),rows=[];
  const head=document.createElement('tr');
  for(let x=0;x<=state.map[0].length;x++){const th=document.createElement('th');th.scope='col';th.textContent=x||' ';head.append(th);}

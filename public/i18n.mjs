@@ -24,7 +24,7 @@ const ru={
  'Green: plains · Dark green: forest · Brown: hills · Blue: water · Black: unexplored':'Зелёный: равнины · Тёмно-зелёный: лес · Коричневый: холмы · Синий: вода · Чёрный: неизвестно',
  'Frontier terrain map':'Карта местности','Arrow keys move the hero when the map is focused.':'Стрелки перемещают героя, когда карта в фокусе.',
  'Text map':'Текстовая карта','Language':'Язык','Scenario mode':'Режим сценария','Classic':'Классический','Rival frontier':'Соперник',
- 'Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. Explore land to block expansion; enter rival tiles to reclaim them.':'Земли соперника: {0}/{1}. Если соперник достигнет {1} раньше вашей победы, вы проиграете. Разведывайте земли, чтобы помешать расширению; входите на вражеские клетки, чтобы вернуть их.',
+ 'Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. From turn {2}, the rival claims up to two tiles per turn and can start a new frontier if blocked. Reclaim rival tiles by entering them.':'Земли соперника: {0}/{1}. Если соперник достигнет {1} раньше вашей победы, вы проиграете. С хода {2} соперник захватывает до двух клеток за ход и может открыть новый фронт, если старый заблокирован. Входите на вражеские клетки, чтобы вернуть их.',
  'Rival territory: ×':'Земли соперника: ×','Rival':'Соперник','Hero':'Герой','Unknown':'Неизвестно',
  'plains':'равнины','forest':'лес','hills':'холмы','water':'вода',
  'Progress saves automatically on this device.':'Прогресс сохраняется автоматически на этом устройстве.',

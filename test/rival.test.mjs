@@ -9,7 +9,7 @@ test('classic saves remain byte-compatible and rival saves use separate version'
  assert.equal(JSON.parse(data).version,1);
  assert.deepEqual(decodeSave(data),classic);
  const rival=newGame(42,true),raw=encodeSave(rival);
- assert.equal(JSON.parse(raw).version,2);
+ assert.equal(JSON.parse(raw).version,3);
  assert.deepEqual(decodeSave(raw),rival);
  assert.equal(Object.hasOwn(decodeSave(data),'rival'),false);
 });
@@ -19,7 +19,7 @@ test('rival expands deterministically into unexplored non-water territory and ca
   const previous=a;
   a=endTurn(a);b=endTurn(b);
   assert.deepEqual(a,b);
-  assert.ok(a.rival.length<=previous.rival.length+1);
+  assert.ok(a.rival.length<=previous.rival.length+(previous.turn>=8?2:1));
   for(const k of a.rival){
    const [x,y]=k.split(',').map(Number);
    assert.notEqual(a.map[y][x],'water');assert.ok(!a.seen.includes(k));
@@ -49,7 +49,7 @@ test('reclaiming territory requires actually entering and resolving an encounter
 });
 test('rival save rejects invalid claims and unsupported versions',()=>{
  const base=JSON.parse(encodeSave(endTurn(newGame(42,true))));
- for(const mutate of [s=>s.version=1,s=>s.version=3,s=>s.state.rival=['5,5'],s=>s.state.rival=['0,0','1,0'],s=>s.state.rival=['11,1'],s=>s.state.rival=null,s=>s.state.status='defeat']){
+ for(const mutate of [s=>s.version=1,s=>s.version=4,s=>s.state.rival=['5,5'],s=>s.state.rival=['0,0','1,0'],s=>s.state.rival=['11,1'],s=>s.state.rival=null,s=>s.state.status='defeat']){
   const copy=structuredClone(base);mutate(copy);assert.throws(()=>decodeSave(JSON.stringify(copy)));
  }
 });
@@ -58,4 +58,29 @@ test('localization preserves template values, handles unsupported languages and 
  assert.equal(translate('en','Level {0} / 3',2),'Level 2 / 3');
  assert.equal(translate('ru','water'),'вода');
  assert.equal(translate('fr','water'),'water');
+});
+
+test('v2 rival saves migrate unchanged while v2 keeps its historical claim limit',()=>{
+ let state=buildStructure(newGame(42,true),'farm');
+ while(state.turn<8)state=endTurn(state);
+ const legacy=JSON.parse(encodeSave(state));legacy.version=2;
+ assert.deepEqual(decodeSave(JSON.stringify(legacy)),state);
+ assert.equal(JSON.parse(encodeSave(decodeSave(JSON.stringify(legacy)))).version,3);
+ const accelerated=endTurn(state);
+ assert.equal(accelerated.rival.length,state.rival.length+2);
+ const modern=JSON.parse(encodeSave(accelerated));
+ assert.deepEqual(decodeSave(JSON.stringify(modern)),accelerated);
+ modern.version=2;
+ assert.throws(()=>decodeSave(JSON.stringify(modern)));
+});
+test('surrounded rival starts a new frontier at the edge',()=>{
+ let state=endTurn(buildStructure(newGame(42,true),'farm'));
+ const [x,y]=state.rival[0].split(',').map(Number);
+ const blocked=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[x+dx,y+dy]).filter(([a,b])=>state.map[b]?.[a]).map(([a,b])=>a+','+b);
+ state={...state,seen:[...new Set([...state.seen,...blocked])]};
+ const next=endTurn(state);
+ assert.equal(next.rival.length,2);
+ const [a,b]=next.rival[1].split(',').map(Number);
+ assert.ok(a===0||b===0||a===10||b===10);
+ assert.ok(!state.seen.includes(next.rival[1]));
 });
