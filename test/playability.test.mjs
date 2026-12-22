@@ -21,8 +21,8 @@ function route(state){
  }
  return [];
 }
-for(const seed of [42,0,1,7,12345,4294967295])test('scenario '+seed+' can be won through legal actions',()=>{
- let state=newGame(seed);
+for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])test('scenario '+seed+' rival='+rival+' can be won through legal actions',()=>{
+ let state=newGame(seed,rival);
  for(let turn=0;turn<30&&state.status==='playing';turn++){
   if(state.settlement.buildings.farm===0)state=buildStructure(state,'farm');
   if(state.settlement.buildings.barracks===0)state=buildStructure(state,'barracks');

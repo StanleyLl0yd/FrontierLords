@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,endTurn,moveHero,buildStructure,gatherFood,RIVAL_GOAL,fightEncounter,retreatEncounter} from '../src/game.mjs';
+import {encodeSave,decodeSave} from '../src/save.mjs';
+import {translate} from '../public/i18n.mjs';
+
+test('classic saves remain byte-compatible and rival saves use separate version',()=>{
+ const classic=newGame(42),data=encodeSave(classic);
+ assert.equal(JSON.parse(data).version,1);
+ assert.deepEqual(decodeSave(data),classic);
+ const rival=newGame(42,true),raw=encodeSave(rival);
+ assert.equal(JSON.parse(raw).version,2);
+ assert.deepEqual(decodeSave(raw),rival);
+ assert.equal(Object.hasOwn(decodeSave(data),'rival'),false);
+});
+test('rival expands deterministically into unexplored non-water territory and can win',()=>{
+ let a=buildStructure(newGame(42,true),'farm'),b=structuredClone(a);
+ for(let i=0;i<30&&a.status==='playing';i++){
+  const previous=a;
+  a=endTurn(a);b=endTurn(b);
+  assert.deepEqual(a,b);
+  assert.ok(a.rival.length<=previous.rival.length+1);
+  for(const k of a.rival){
+   const [x,y]=k.split(',').map(Number);
+   assert.notEqual(a.map[y][x],'water');assert.ok(!a.seen.includes(k));
+  }
+  assert.deepEqual(decodeSave(encodeSave(a)),a);
+  if(a.status==='playing'&&a.resources.food<5){a=gatherFood(a);b=gatherFood(b);}
+ }
+ assert.equal(a.status,'defeat');
+ assert.equal(a.rival.length,RIVAL_GOAL);
+ assert.ok(a.resources.food>0);
+ assert.equal(endTurn(a),a);
+});
+test('reclaiming territory requires actually entering and resolving an encounter',()=>{
+ let state=newGame(42,true);
+ // Use a legal adjacent tile as a controlled rival test fixture.
+ state={...state,turn:5,rival:['4,5']};
+ const next=moveHero(state,-1,0);
+ assert.notEqual(next,state);
+ assert.deepEqual(state.rival,['4,5']);
+ if(next.pendingEncounter){
+  assert.deepEqual(next.rival,['4,5']);
+  assert.deepEqual(retreatEncounter(next).rival,['4,5']);
+  const won=fightEncounter(next);
+  if(won.status==='playing')assert.deepEqual(won.rival,[]);
+ }else assert.deepEqual(next.rival,[]);
+ assert.deepEqual(decodeSave(encodeSave(next)),next);
+});
+test('rival save rejects invalid claims and unsupported versions',()=>{
+ const base=JSON.parse(encodeSave(endTurn(newGame(42,true))));
+ for(const mutate of [s=>s.version=1,s=>s.version=3,s=>s.state.rival=['5,5'],s=>s.state.rival=['0,0','1,0'],s=>s.state.rival=['11,1'],s=>s.state.rival=null,s=>s.state.status='defeat']){
+  const copy=structuredClone(base);mutate(copy);assert.throws(()=>decodeSave(JSON.stringify(copy)));
+ }
+});
+test('localization preserves template values, handles unsupported languages and translates terrain',()=>{
+ assert.equal(translate('ru','Level {0} / 3',2),'Уровень 2 / 3');
+ assert.equal(translate('en','Level {0} / 3',2),'Level 2 / 3');
+ assert.equal(translate('ru','water'),'вода');
+ assert.equal(translate('fr','water'),'water');
+});
