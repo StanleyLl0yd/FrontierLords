@@ -1,0 +1,23 @@
+# M4 repository qualification
+
+Reviewed the complete tracked tree at main 6a7828dc221fc6e09fefd9b42f15d7c5b27837cf9e5803757d911f86e1d0dd10 (36 files), plus subsequent remediation changes. Scope is the current repository snapshot, not historical commits, the operating system, GitHub service internals or upstream dependencies' source.
+
+## Evidence and findings
+
+| Area | Result |
+| --- | --- |
+| All four workflows | Owner-only dispatch gates for Pages/OpenCode, read-only checkout, exact SHA checks, bounded execution, masked short-lived token exchange and tool-denied candidate generation. Token-bearing commands not executed during audit. |
+| Supply chain | Direct action version tags remained in Pages and OpenCode agent. Pin exact SHA values observed in successful runs 51082989536 and 51050815385. The upstream Pages upload composite itself uses a mutable transitive action; this remains a limitation. CLI version is fixed but npm transitive resolution is not vendored. |
+| Governance | Rulesets API returned an empty list; branch protection API returned 403 for integration. Independent verification and restoration required before release. |
+| Runtime | Reviewed all six public files (HTML, CSS, app, translations, storage and art) and six src modules; no external runtime dependencies, network calls, telemetry, dynamic code evaluation or HTML injection observed. Restrictive CSP; GitHub Pages shared origin means localStorage is not an isolation boundary from other same-origin applications. |
+| Data integrity | Validated strict bounded versioned codec, deterministic map reconstruction, combat reward uniqueness, v1/v2/v3 compatibility, and local save collision checks. Local storage is not tamper-proof and simultaneous writes are not atomic. |
+| Accessibility/usability | Found canvas failure stopped rendering, border click offset, narrow layout and sticky HUD focus concerns. PR #29 handles no-context text fallback, content-box pointer mapping, narrow layout and scroll padding, and rechecks storage immediately after encoding. Full screen-reader, mobile and owner gameplay acceptance remain outstanding. |
+| Original assets | Candidate from DeepSeek reviewed in full, SHA256 c89e45fff280b65b72afb640a3477f6b7e1aa111a146c40fe7889672ae2ae06c unchanged. Fog has no hidden terrain rendering; clipped deterministic original artwork. |
+| Tests | Reviewed all 15 existing test files, covering map, economy, settlement, combat, upgrades, deterministic scenarios, saves, assets, HUD and artwork. PR #29 adds three regression tests; 66/66 pass. Independent deterministic 512-game exercise: 27,060 changed states round-tripped exactly, 510 terminal games; this is integrity qualification, not universal solvability or physical gameplay. |
+| Docs/tasks | AGENTS, ROADMAP, GAME_DESIGN, README, tasks/current reviewed. No explicit license in tracked tree; do not assume open-source license. |
+
+Pages run 51082989536 published exact reviewed main. Live desktop browser restored previous seed 7 Rival save (turn 2, food 13, wood 0, gold 1, farm 2, hero 5,6), rendered new map/legend in Russian, advanced to turn 3 (food 16, wood 2, gold 2, rival 2/24), and restored it again after reload. PR #29 head ad651f7c9d61486ced3ba7a351b655869bdd18a48638b296c04d729774133265 passed CI 51083607328 before merge.
+
+## Release gate
+
+Do not publish 1.0.0 until exact final main is green, Pages is verified, protected integration and supply-chain requirements are resolved or explicitly accepted by the owner, and current gameplay and accessibility acceptance is recorded. No paid overage. No automatic release.
