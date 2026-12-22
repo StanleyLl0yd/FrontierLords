@@ -1,9 +1,14 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL} from './src/game.mjs';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL} from './src/game.mjs?v=3';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {encodeSave,decodeSave} from './src/save.mjs';
+import {encodeSave,decodeSave} from './src/save.mjs?v=3';
 import {createSaveSlot} from './save-slot.mjs';
-import {translate} from './i18n.mjs';
+import {translate} from './i18n.mjs?v=3';
 const el=id=>document.getElementById(id);
+if(!el('language')||!el('scenario-mode')||!el('text-map')){
+ const notice=el('message');
+ if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
+ throw new Error('incompatible page revision');
+}
 const canvas=el('map'),ctx=canvas.getContext('2d');
 let lang='en';
 try{if(localStorage.getItem('frontierlords.language')==='ru')lang='ru';}catch{}
