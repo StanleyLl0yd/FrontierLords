@@ -19,6 +19,7 @@ function heroUpgrades(state) {
   return {command:0,scout:0,...state.hero.upgrades};
 }
 export const RIVAL_GOAL = 24;
+export const RIVAL_ACCELERATION_TURN = 8;
 export function newGame(seed=42, rival=false) {
   const map=createMap(11,11,seed);
   const x=5,y=5;
@@ -54,6 +55,14 @@ function expandRival(state) {
     candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-5)-Math.abs(y-5)});
   }
   candidates.sort((a,b)=>b.score-a.score);
+  if(!candidates.length&&claimed.size){
+    for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
+      const k=key(x,y),terrain=state.map[y][x];
+      if(terrain==='water'||seen.has(k)||claimed.has(k)||Math.min(x,y,state.map.length-1-y,state.map[0].length-1-x)>0)continue;
+      candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-5)-Math.abs(y-5)});
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+  }
   return candidates.length?[...claimed,candidates[0].k]:state.rival;
 }
 function applySettlementOrder(state,result) {
@@ -80,7 +89,8 @@ export function endTurn(state) {
   if (state.status!=='playing' || state.pendingEncounter) return state;
   const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
   const won=state.seen.length>=45 && resources.wood>=20 && resources.gold>=10;
-  const rival=state.rival && expandRival(state);
+  let rival=state.rival && expandRival(state);
+  if(rival&&state.turn>=RIVAL_ACCELERATION_TURN&&rival.length<RIVAL_GOAL)rival=expandRival({...state,rival});
   const status=resources.food===0?'defeat':won?'victory':state.turn>=TURN_LIMIT||rival?.length>=RIVAL_GOAL?'defeat':'playing';
   // Scout actions are granted only on the turn reset.
   const moves=3+heroUpgrades(state).scout;
