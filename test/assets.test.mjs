@@ -8,6 +8,6 @@ test('HTML, app, and changed module graph use one cache revision',()=>{
  const revision=html.match(/src="app\.mjs\?v=(\d+)"/)?.[1];
  assert.ok(revision);
  assert.ok(html.includes('style.css?v='+revision));
- for(const name of ['src/game.mjs','src/save.mjs','i18n.mjs'])assert.ok(app.includes("'./"+name+'?v='+revision+"'"));
+ for(const name of ['src/game.mjs','src/save.mjs','i18n.mjs','map-art.mjs'])assert.ok(app.includes("'./"+name+'?v='+revision+"'"));
  assert.ok(save.includes("'./game.mjs?v="+revision+"'"));
 });

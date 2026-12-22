@@ -1,8 +1,9 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/game.mjs?v=5';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/game.mjs?v=6';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {encodeSave,decodeSave} from './src/save.mjs?v=5';
+import {encodeSave,decodeSave} from './src/save.mjs?v=6';
 import {createSaveSlot} from './save-slot.mjs';
-import {translate} from './i18n.mjs?v=5';
+import {translate} from './i18n.mjs?v=6';
+import {drawTerrain,drawMarker} from './map-art.mjs?v=6';
 const el=id=>document.getElementById(id);
 if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')){
  const notice=el('message');
@@ -22,7 +23,6 @@ function localize(){
  for(const [e,key] of ariaText)e.setAttribute('aria-label',t(key));
 }
 
-const colors={plains:'#719653',forest:'#305b39',hills:'#98764e',water:'#396b8e'};
 const buttons=[...document.querySelectorAll('[data-move]')];
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
@@ -82,12 +82,12 @@ function renderSettlement(){
 function render(){
  const seen=new Set(state.seen),size=canvas.width/state.map[0].length;
  for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
-  ctx.fillStyle=seen.has(x+','+y)?colors[state.map[y][x]]:'#101713';
-  ctx.fillRect(x*size,y*size,size-1,size-1);
+  drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
+  ctx.strokeStyle='#171e1a';ctx.lineWidth=1;
+  ctx.strokeRect(x*size+.5,y*size+.5,size-1,size-1);
  }
- const marker=(x,y,label,color)=>{ctx.fillStyle=color;ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,(x+.5)*size,(y+.5)*size);};
  for(const k of state.rival??[]){
-  if(seen.has(k)){const [x,y]=k.split(',').map(Number);marker(x,y,'×','#fff');}
+  if(seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
  }
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
  if(state.rival)el('rival-status').textContent=t('Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. From turn {2}, the rival claims up to two tiles per turn and can start a new frontier if blocked. Reclaim rival tiles by entering them.',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
@@ -108,8 +108,8 @@ function render(){
   rows.push(row);
  }
  table.replaceChildren(...rows);
- marker(state.settlement.x,state.settlement.y,'⌂','#fff0c0');
- marker(state.hero.x,state.hero.y,'●','#ffce57');
+ drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
+ drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
  const h=state.hero;
  el('position').textContent=t('Hero: {0}, {1} · {2} · Actions {3} (next turn {4}) · Level {5} · XP {6}',h.x+1,h.y+1,t(state.map[h.y][h.x]),h.moves,3+h.upgrades.scout,h.level,h.experience);
  for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
