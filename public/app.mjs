@@ -1,16 +1,22 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/game.mjs?v=6';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/game.mjs?v=7';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {encodeSave,decodeSave} from './src/save.mjs?v=6';
-import {createSaveSlot} from './save-slot.mjs';
-import {translate} from './i18n.mjs?v=6';
-import {drawTerrain,drawMarker} from './map-art.mjs?v=6';
+import {encodeSave,decodeSave} from './src/save.mjs?v=7';
+import {createSaveSlot} from './save-slot.mjs?v=7';
+import {translate} from './i18n.mjs?v=7';
+import {pointerCell} from './map-input.mjs?v=7';
+import {drawTerrain,drawMarker} from './map-art.mjs?v=7';
 const el=id=>document.getElementById(id);
-if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')){
+if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
 }
-const canvas=el('map'),ctx=canvas.getContext('2d');
+const canvas=el('map');
+let ctx=null;
+try{ctx=canvas.getContext('2d');}catch{}
+if(!ctx){
+ canvas.hidden=true;el('map-help').hidden=true;el('map-fallback').hidden=false;el('map-details').open=true;
+}
 let lang='en';
 try{if(localStorage.getItem('frontierlords.language')==='ru')lang='ru';}catch{}
 const t=(key,...values)=>translate(lang,key,...values);
@@ -81,13 +87,13 @@ function renderSettlement(){
 }
 function render(){
  const seen=new Set(state.seen),size=canvas.width/state.map[0].length;
- for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
+ if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
   drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
   ctx.strokeStyle='#171e1a';ctx.lineWidth=1;
   ctx.strokeRect(x*size+.5,y*size+.5,size-1,size-1);
  }
  for(const k of state.rival??[]){
-  if(seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
+  if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
  }
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
  if(state.rival)el('rival-status').textContent=t('Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. From turn {2}, the rival claims up to two tiles per turn and can start a new frontier if blocked. Reclaim rival tiles by entering them.',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
@@ -108,8 +114,10 @@ function render(){
   rows.push(row);
  }
  table.replaceChildren(...rows);
- drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
- drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
+ if(ctx){
+  drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
+  drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
+ }
  const h=state.hero;
  el('position').textContent=t('Hero: {0}, {1} · {2} · Actions {3} (next turn {4}) · Level {5} · XP {6}',h.x+1,h.y+1,t(state.map[h.y][h.x]),h.moves,3+h.upgrades.scout,h.level,h.experience);
  for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
@@ -150,8 +158,8 @@ for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'Hero upgraded.'));
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'Troop recruited.'));
 canvas.addEventListener('click',e=>{
- const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*state.map[0].length/r.width),y=Math.floor((e.clientY-r.top)*state.map.length/r.height);
- apply(moveHero(state,x-state.hero.x,y-state.hero.y),'Hero moved.');
+ const cell=pointerCell(canvas.getBoundingClientRect(),canvas.clientLeft,canvas.clientTop,canvas.clientWidth,canvas.clientHeight,e.clientX,e.clientY,state.map[0].length,state.map.length);
+ if(cell)apply(moveHero(state,cell.x-state.hero.x,cell.y-state.hero.y),'Hero moved.');
 });
 canvas.addEventListener('keydown',e=>{
  const move=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]})[e.key];
