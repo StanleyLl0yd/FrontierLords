@@ -1,4 +1,4 @@
-import { newGame, RIVAL_GOAL } from './game.mjs';
+import { newGame, RIVAL_GOAL } from './game.mjs?v=3';
 import { encounterAt } from './combat.mjs';
 
 export const SAVE_VERSION = 1;
