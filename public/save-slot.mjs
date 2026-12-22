@@ -24,6 +24,7 @@ export function createSaveSlot({getStorage,encode,decode,confirmReplace}){
      if(storage.getItem(KEY)!==existing)return 'conflict';
     }
     const raw=encode(state);
+    if(storage.getItem(KEY)!==existing){blocked=true;return 'conflict';}
     storage.setItem(KEY,raw);
     lastRaw=raw;
     blocked=false;

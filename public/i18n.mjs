@@ -23,6 +23,7 @@ const ru={
  'Recruit troop (2 food, 2 gold)':'Нанять воина (2 пищи, 2 золота)',
  'Grass: plains · Trees: forest · Hills: brown · Waves: water · Dark: unexplored':'Трава: равнины · Деревья: лес · Коричневые холмы · Волны: вода · Тёмные клетки: неизвестно',
  'Frontier terrain map':'Карта местности','Arrow keys move the hero when the map is focused.':'Стрелки перемещают героя, когда карта в фокусе.',
+ 'Visual map unavailable. Use the text map and direction buttons.':'Графическая карта недоступна. Используйте текстовую карту и кнопки направления.',
  'Text map':'Текстовая карта','Language':'Язык','Scenario mode':'Режим сценария','Classic':'Классический','Rival frontier':'Соперник',
  'Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. From turn {2}, the rival claims up to two tiles per turn and can start a new frontier if blocked. Reclaim rival tiles by entering them.':'Земли соперника: {0}/{1}. Если соперник достигнет {1} раньше вашей победы, вы проиграете. С хода {2} соперник захватывает до двух клеток за ход и может открыть новый фронт, если старый заблокирован. Входите на вражеские клетки, чтобы вернуть их.',
  'Houses: settlement · Blue shield: hero':'Дома: поселение · Синий щит: герой',

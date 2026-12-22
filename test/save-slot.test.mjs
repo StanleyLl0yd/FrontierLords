@@ -50,3 +50,11 @@ test('storage access and write failures are nonfatal and old data survives',()=>
  s.restore();assert.equal(s.save({turn:3}),'failed');
  assert.deepEqual(JSON.parse(storage.raw()),{turn:2});
 });
+test('a concurrent change during encoding does not overwrite the newer save',()=>{
+ const storage=memory('{"turn":2}');
+ const s=createSaveSlot({getStorage:()=>storage,decode:JSON.parse,
+  encode:state=>{storage.setItem('', '{"turn":4}');return JSON.stringify(state);},confirmReplace:()=>true});
+ s.restore();
+ assert.equal(s.save({turn:3}),'conflict');
+ assert.deepEqual(JSON.parse(storage.raw()),{turn:4});
+});
