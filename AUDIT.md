@@ -7,8 +7,8 @@ Reviewed the complete tracked tree at main 6a7828dc221fc6e09fefd9b42f15d7c5b2783
 | Area | Result |
 | --- | --- |
 | All four workflows | Owner-only dispatch gates for Pages/OpenCode, read-only checkout, exact SHA checks, bounded execution, masked short-lived token exchange and tool-denied candidate generation. Token-bearing commands not executed during audit. |
-| Supply chain | Direct action version tags remained in Pages and OpenCode agent. Pin exact SHA values observed in successful runs 51082989536 and 51050815385. The upstream Pages upload composite itself uses a mutable transitive action; this remains a limitation. CLI version is fixed but npm transitive resolution is not vendored. |
-| Governance | Rulesets API returned an empty list; branch protection API returned 403 for integration. Independent verification and restoration required before release. |
+| Supply chain | Direct action version tags were pinned to exact SHA values observed in successful runs 51082989536 and 51050815385. The upstream Pages upload composite itself uses a mutable transitive action; this remains a limitation. CLI version is fixed but npm transitive resolution is not vendored. |
+| Governance | Ruleset 30226033 is active on the default branch, verified via GitHub API: no bypass, PR required, GitHub Actions tests required, strict up-to-date policy, deletion and non-fast-forward blocked. Zero human approvals is intentional for the solo-owner workflow. Protected integration needs confirmation on a subsequent PR. |
 | Runtime | Reviewed all six public files (HTML, CSS, app, translations, storage and art) and six src modules; no external runtime dependencies, network calls, telemetry, dynamic code evaluation or HTML injection observed. Restrictive CSP; GitHub Pages shared origin means localStorage is not an isolation boundary from other same-origin applications. |
 | Data integrity | Validated strict bounded versioned codec, deterministic map reconstruction, combat reward uniqueness, v1/v2/v3 compatibility, and local save collision checks. Local storage is not tamper-proof and simultaneous writes are not atomic. |
 | Accessibility/usability | Found canvas failure stopped rendering, border click offset, narrow layout and sticky HUD focus concerns. PR #29 handles no-context text fallback, content-box pointer mapping, narrow layout and scroll padding, and rechecks storage immediately after encoding. Full screen-reader, mobile and owner gameplay acceptance remain outstanding. |
@@ -21,3 +21,5 @@ Pages run 51082989536 published exact reviewed main. Live desktop browser restor
 ## Release gate
 
 Do not publish 1.0.0 until exact final main is green, Pages is verified, protected integration and supply-chain requirements are resolved or explicitly accepted by the owner, and current gameplay and accessibility acceptance is recorded. No paid overage. No automatic release.
+
+PR #30 exact head 63468753a292a7ada444d679c3810a2f51a05f6f7cb69805d88874c929437be9 passed CI 51083997277. Main 9744f8afac9cab65fbe6b17a390ac055e3f5b9f64c9712e08ae27c4ed90d0934 passed CI 51084628312 and Pages 51084808427 with the pinned direct Actions.
