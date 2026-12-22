@@ -1,7 +1,8 @@
-import { newGame } from './game.mjs';
+import { newGame, RIVAL_GOAL } from './game.mjs';
 import { encounterAt } from './combat.mjs';
 
 export const SAVE_VERSION = 1;
+export const RIVAL_SAVE_VERSION = 2;
 
 const MAX_TEXT = 32768;
 const MAX_CELL = 10;
@@ -117,8 +118,9 @@ function requireReveal(seen, x, y) {
   }
 }
 
-function normalizeState(raw, gameInput) {
-  exact(raw, gameInput ? GAME_KEYS : STATE_KEYS);
+function normalizeState(raw, gameInput, rivalMode) {
+  const keys=gameInput ? GAME_KEYS : STATE_KEYS;
+  exact(raw, rivalMode ? [...keys,'rival'] : keys);
 
   const seed = raw.seed;
   if (!isIntegerIn(seed, 0, 0xffffffff)) invalid();
@@ -182,13 +184,24 @@ function normalizeState(raw, gameInput) {
     };
   }
 
+  let rival;
+  if(rivalMode){
+    const claims=parseCoordinateList(raw.rival);
+    if(claims.items.length>Math.min(turn-1,RIVAL_GOAL))invalid();
+    for(const tile of claims.items){
+      if(map[tile.y][tile.x]==='water'||tile.text==='5,5')invalid();
+      if(tile.text===key(hero.x,hero.y)&&!pendingEncounter&&status!=='defeat')invalid();
+    }
+    rival=claims.items.map(tile=>tile.text);
+    if(status==='playing'&&rival.length>=RIVAL_GOAL)invalid();
+  }
   const unresolvedHero = encounterAt(seed, hero.x, hero.y) && !resolved.set.has(key(hero.x, hero.y));
   if ((status === 'playing' && !pendingEncounter || status === 'victory') && unresolvedHero) invalid();
   if (status === 'victory') {
     if (turn < 2 || resources.food <= 0 || seen.set.size < 45 ||
         resources.wood < 20 || resources.gold < 10) invalid();
   } else if (status === 'defeat') {
-    if (turn < 31 && resources.food > 0 && !unresolvedHero) invalid();
+    if (turn < 31 && resources.food > 0 && !unresolvedHero && rival?.length!==RIVAL_GOAL) invalid();
     if (turn === 31 && resources.food > 0 && resources.wood >= 20 &&
         resources.gold >= 10 && seen.set.size >= 45) invalid();
   }
@@ -203,7 +216,8 @@ function normalizeState(raw, gameInput) {
     seen: seen.items.map((tile) => tile.text),
     pendingEncounter,
     resolvedEncounters: resolved.items.map((tile) => tile.text),
-    status
+    status,
+    ...(rivalMode?{rival}: {})
   };
 }
 
@@ -214,7 +228,7 @@ function projectSave(state) {
   const pending = state.pendingEncounter;
 
   return {
-    version: SAVE_VERSION,
+    version: state.rival ? RIVAL_SAVE_VERSION : SAVE_VERSION,
     state: {
       seed: state.seed,
       turn: state.turn,
@@ -255,14 +269,15 @@ function projectSave(state) {
         fromY: pending.fromY
       },
       resolvedEncounters: state.resolvedEncounters.slice(),
-      status: state.status
+      status: state.status,
+      ...(state.rival?{rival:state.rival.slice()}: {})
     }
   };
 }
 
 export function encodeSave(state) {
   try {
-    const clean = normalizeState(state, true);
+    const clean = normalizeState(state, true, Object.hasOwn(state,'rival'));
     const text = JSON.stringify(projectSave(clean));
     decodeSave(text);
     return text;
@@ -276,8 +291,8 @@ export function decodeSave(text) {
     if (typeof text !== 'string' || text.length > MAX_TEXT) invalid();
     const envelope = JSON.parse(text);
     exact(envelope, ENVELOPE_KEYS);
-    if (envelope.version !== SAVE_VERSION) invalid();
-    return normalizeState(envelope.state, false);
+    if (envelope.version !== SAVE_VERSION && envelope.version !== RIVAL_SAVE_VERSION) invalid();
+    return normalizeState(envelope.state, false, envelope.version===RIVAL_SAVE_VERSION);
   } catch {
     throw new Error('invalid save');
   }

@@ -1,18 +1,32 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
 import {createSaveSlot} from './save-slot.mjs';
+import {translate} from './i18n.mjs';
 const el=id=>document.getElementById(id);
 const canvas=el('map'),ctx=canvas.getContext('2d');
+let lang='en';
+try{if(localStorage.getItem('frontierlords.language')==='ru')lang='ru';}catch{}
+const t=(key,...values)=>translate(lang,key,...values);
+const staticText=[...document.querySelectorAll('h2,header p,button,label,.legend,aside > p:not([id]),[data-text],#scenario-mode option')].map(e=>[e,e.textContent]);
+const ariaText=[...document.querySelectorAll('[aria-label]')].map(e=>[e,e.getAttribute('aria-label')]);
+function localize(){
+ document.documentElement.lang=lang;
+ el('language').value=lang;
+ for(const [e,key] of staticText)e.textContent=t(key);
+ for(const [e,key] of ariaText)e.setAttribute('aria-label',t(key));
+}
+
 const colors={plains:'#719653',forest:'#305b39',hills:'#98764e',water:'#396b8e'};
 const buttons=[...document.querySelectorAll('[data-move]')];
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
 const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,decode:decodeSave,
- confirmReplace:()=>window.confirm('Replace the unavailable or changed local save with the current game?')});
+ confirmReplace:()=>window.confirm(t('Replace the unavailable or changed local save with the current game?'))});
 const restored=slot.restore();
 let state=restored.state??newGame();
 el('scenario-seed').value=String(state.seed);
+el('scenario-mode').value=state.rival?'rival':'classic';
 const saveMessages={
  empty:'Progress saves automatically on this device.',
  restored:'Saved progress restored.',
@@ -21,19 +35,21 @@ const saveMessages={
  saved:'Progress saved on this device.',
  failed:'Could not save progress. Your game continues; try Save now again.'
 };
-el('save-status').textContent=saveMessages[restored.status];
+let saveStatus=restored.status,message='';
+function showSave(){el('save-status').textContent=t(saveMessages[saveStatus]);}
 function persistSave(explicit=false){
  const result=slot.save(state,explicit);
- if(saveMessages[result])el('save-status').textContent=saveMessages[result];
+ if(saveMessages[result])saveStatus=result;
+ showSave();
 }
 function renderSettlement(){
  const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
- el('production').textContent='Production: +'+p.food+' food, +'+p.wood+' wood, +'+p.gold+' gold / turn';
- el('upkeep').textContent='Upkeep: '+u.food+' food / turn';
- el('troops').textContent='Troops: '+s.troops+' / '+(3*s.buildings.barracks);
+ el('production').textContent=t('Production: +{0} food, +{1} wood, +{2} gold / turn',p.food,p.wood,p.gold);
+ el('upkeep').textContent=t('Upkeep: {0} food / turn',u.food);
+ el('troops').textContent=t('Troops: {0} / {1}',s.troops,3*s.buildings.barracks);
  for(const b of buildButtons){
   const type=b.dataset.build;
-  el(type+'-level').textContent='Level '+s.buildings[type]+' / 3';
+  el(type+'-level').textContent=t('Level {0} / 3',s.buildings[type]);
   b.disabled=buildStructure(state,type)===state;
  }
  el('recruit').disabled=recruitTroop(state)===state;
@@ -45,28 +61,54 @@ function render(){
   ctx.fillRect(x*size,y*size,size-1,size-1);
  }
  const marker=(x,y,label,color)=>{ctx.fillStyle=color;ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,(x+.5)*size,(y+.5)*size);};
+ for(const k of state.rival??[]){
+  if(seen.has(k)){const [x,y]=k.split(',').map(Number);marker(x,y,'×','#fff');}
+ }
+ el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
+ if(state.rival)el('rival-status').textContent=t('Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. Explore land to block expansion; enter rival tiles to reclaim them.',state.rival.length,RIVAL_GOAL);
+ const table=el('text-map'),rows=[];
+ const head=document.createElement('tr');
+ for(let x=0;x<=state.map[0].length;x++){const th=document.createElement('th');th.scope='col';th.textContent=x||' ';head.append(th);}
+ rows.push(head);
+ for(let y=0;y<state.map.length;y++){
+  const row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=t('Row {0}',y+1);row.append(th);
+  for(let x=0;x<state.map[y].length;x++){
+   const td=document.createElement('td'),k=x+','+y;
+   const labels=[seen.has(k)?t(state.map[y][x]):t('Unknown')];
+   if(x===state.settlement.x&&y===state.settlement.y)labels.push(t('Settlement'));
+   if(x===state.hero.x&&y===state.hero.y)labels.push(t('Hero'));
+   if(seen.has(k)&&state.rival?.includes(k))labels.push(t('Rival'));
+   td.textContent=labels.join(' · ');row.append(td);
+  }
+  rows.push(row);
+ }
+ table.replaceChildren(...rows);
  marker(state.settlement.x,state.settlement.y,'⌂','#fff0c0');
  marker(state.hero.x,state.hero.y,'●','#ffce57');
  const r=state.resources;
- el('stats').textContent='Map '+state.seed+' | Turn '+Math.min(state.turn,30)+'/30 | Food '+r.food+' | Wood '+r.wood+'/20 | Gold '+r.gold+'/10 | Explored '+state.seen.length+'/45';
+ el('stats').textContent=t('Map {0} | Turn {1}/30 | Food {2} | Wood {3}/20 | Gold {4}/10 | Explored {5}/45',state.seed,Math.min(state.turn,30),r.food,r.wood,r.gold,state.seen.length);
  const h=state.hero;
- el('position').textContent='Hero: '+(h.x+1)+', '+(h.y+1)+' · '+state.map[h.y][h.x]+' · Actions '+h.moves+' (next turn '+(3+h.upgrades.scout)+') · Level '+h.level+' · XP '+h.experience;
- for(const b of buttons)b.disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0;
+ el('position').textContent=t('Hero: {0}, {1} · {2} · Actions {3} (next turn {4}) · Level {5} · XP {6}',h.x+1,h.y+1,t(state.map[h.y][h.x]),h.moves,3+h.upgrades.scout,h.level,h.experience);
+ for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
  el('gather').disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
  el('end').disabled=state.status!=='playing'||!!state.pendingEncounter;
- el('upgrade-points').textContent='Available points: '+heroUpgradePoints(state)+' · Command '+h.upgrades.command+' · Scout '+h.upgrades.scout;
+ el('upgrade-points').textContent=t('Available points: {0} · Command {1} · Scout {2}',heroUpgradePoints(state),h.upgrades.command,h.upgrades.scout);
  for(const b of upgradeButtons)b.disabled=chooseHeroUpgrade(state,b.dataset.upgrade)===state;
  const e=state.pendingEncounter;
  el('fight').disabled=el('retreat').disabled=!e||state.status!=='playing';
  if(e){
   const result=predictEncounter(state);
-  el('encounter').textContent='Enemy strength '+e.strength+' · Your strength '+result.playerStrength+' · '+(result.victory?'Victory':'Defeat')+' predicted · Troop losses '+result.troopLosses+' · Reward '+e.rewardGold+' gold, '+e.experience+' XP';
- }else el('encounter').textContent='No active encounter.';
+  el('encounter').textContent=t('Enemy strength {0} · Your strength {1} · {2} predicted · Troop losses {3} · Reward {4} gold, {5} XP',e.strength,result.playerStrength,t(result.victory?'Victory':'Defeat'),result.troopLosses,e.rewardGold,e.experience);
+ }else el('encounter').textContent=t('No active encounter.');
  renderSettlement();
 }
-function apply(next,message){
+function showMessage(){
+ const key=state.status==='victory'?'Victory! Frontier secured.':state.status==='defeat'?(state.rival?.length>=RIVAL_GOAL&&state.resources.food>0?'Defeat. The rival secured the frontier.':'Defeat. Your expedition has ended.'):message;
+ el('message').textContent=t(key);
+}
+function apply(next,action){
  const changed=next!==state;state=next;
- el('message').textContent=state.status==='victory'?'Victory! Frontier secured.':state.status==='defeat'?'Defeat. Your expedition has ended.':changed?message:'Action unavailable.';
+ message=changed?action:'Action unavailable.';showMessage();
  if(changed)persistSave();
  render();
 }
@@ -78,8 +120,8 @@ el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'Retrea
 el('save-now').addEventListener('click',()=>persistSave(true));
 el('restart').addEventListener('click',()=>{
  const input=el('scenario-seed'),seed=input.valueAsNumber;
- if(!Number.isInteger(seed)||seed<0||seed>0xffffffff){el('message').textContent='Enter a valid map seed.';return;}
- if(window.confirm('Start a new game? Current game progress will be replaced.'))apply(newGame(seed),'Scenario started.');
+ if(!Number.isInteger(seed)||seed<0||seed>0xffffffff){message='Enter a valid map seed.';el('message').textContent=t(message);return;}
+ if(window.confirm(t('Start a new game? Current game progress will be replaced.')))apply(newGame(seed,el('scenario-mode').value==='rival'),'Scenario started.');
 });
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'Construction complete.'));
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'Hero upgraded.'));
@@ -88,6 +130,13 @@ canvas.addEventListener('click',e=>{
  const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*state.map[0].length/r.width),y=Math.floor((e.clientY-r.top)*state.map.length/r.height);
  apply(moveHero(state,x-state.hero.x,y-state.hero.y),'Hero moved.');
 });
-if(state.status==='victory')el('message').textContent='Victory! Frontier secured.';
-if(state.status==='defeat')el('message').textContent='Defeat. Your expedition has ended.';
-render();
+canvas.addEventListener('keydown',e=>{
+ const move=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]})[e.key];
+ if(move){e.preventDefault();apply(moveHero(state,...move),'Hero moved.');}
+});
+el('language').addEventListener('change',()=>{
+ lang=el('language').value==='ru'?'ru':'en';
+ try{localStorage.setItem('frontierlords.language',lang);}catch{}
+ localize();showSave();showMessage();render();
+});
+localize();showSave();showMessage();render();
