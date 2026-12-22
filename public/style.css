@@ -5,3 +5,21 @@ canvas:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 select,input{font:inherit;color:#eee9d8;background:#29362c;border:1px solid #8a9c76;border-radius:5px;padding:8px;min-height:44px;max-width:100%}
 details{overflow-x:auto;margin-top:12px}summary{cursor:pointer;padding:12px 0}
 #text-map{border-collapse:collapse;font-size:.85rem}#text-map th,#text-map td{border:1px solid #56654d;padding:5px;text-align:left}#text-map th{background:#29362c}
+
+
+#stats{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;background:#171e1a;box-shadow:0 5px 14px #10171399}
+.resource{display:grid;gap:2px;padding:8px 10px;background:#29362c;border:1px solid #56654d;border-radius:6px;min-width:0}
+.resource span,.resource small{color:#c9d3c2;font-size:.8rem;overflow-wrap:anywhere}
+.resource strong{font-size:1.5rem;line-height:1.1;color:#f5d78f;font-variant-numeric:tabular-nums}
+.resource.shortage{border-color:#f39e81}.resource.shortage strong,.resource.shortage small{color:#ffb3a1}
+#objective-progress{font-weight:600;color:#e4c88c}
+.building{border:1px solid #56654d;background:#29362c;border-radius:6px;padding:10px;display:grid;gap:5px}
+.building h3{margin:0;color:#e4c88c;font-size:1rem}
+.building p{margin:0}
+.building .action-reason{font-size:.85rem;color:#e0c8a6}
+.action-reason:empty{display:none}
+.recruitment{display:grid;gap:5px;border-top:1px solid #56654d;padding-top:8px;margin-top:4px}
+.recruitment #troops{font-weight:600;color:#eee9d8}
+@media(max-width:480px){#stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px}.resource{padding:4px 8px}.resource strong{font-size:1.2rem}}
+
+#food-warning:empty{display:none}

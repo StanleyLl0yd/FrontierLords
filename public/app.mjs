@@ -1,10 +1,10 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL} from './src/game.mjs?v=3';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL} from './src/game.mjs?v=4';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {encodeSave,decodeSave} from './src/save.mjs?v=3';
+import {encodeSave,decodeSave} from './src/save.mjs?v=4';
 import {createSaveSlot} from './save-slot.mjs';
-import {translate} from './i18n.mjs?v=3';
+import {translate} from './i18n.mjs?v=4';
 const el=id=>document.getElementById(id);
-if(!el('language')||!el('scenario-mode')||!el('text-map')){
+if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -13,7 +13,7 @@ const canvas=el('map'),ctx=canvas.getContext('2d');
 let lang='en';
 try{if(localStorage.getItem('frontierlords.language')==='ru')lang='ru';}catch{}
 const t=(key,...values)=>translate(lang,key,...values);
-const staticText=[...document.querySelectorAll('h2,header p,button,label,.legend,aside > p:not([id]),[data-text],#scenario-mode option')].map(e=>[e,e.textContent]);
+const staticText=[...document.querySelectorAll('h2,h3,header p,button,label,.legend,aside > p:not([id]),[data-text],#scenario-mode option')].map(e=>[e,e.textContent]);
 const ariaText=[...document.querySelectorAll('[aria-label]')].map(e=>[e,e.getAttribute('aria-label')]);
 function localize(){
  document.documentElement.lang=lang;
@@ -47,17 +47,37 @@ function persistSave(explicit=false){
  if(saveMessages[result])saveStatus=result;
  showSave();
 }
+const upgradeLabels={
+ farm:'Upgrade farm (5 wood, 2 gold)',
+ lumberMill:'Upgrade lumber mill (4 wood, 3 gold)',
+ barracks:'Upgrade barracks (8 wood, 5 gold)'
+};
+const buildLabels=Object.fromEntries(buildButtons.map(b=>[b.dataset.build,b.textContent]));
+function blockedReason(){
+ return state.status!=='playing'?'Game has ended.':state.pendingEncounter?'Resolve the encounter first.':'';
+}
 function renderSettlement(){
  const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
- el('production').textContent=t('Production: +{0} food, +{1} wood, +{2} gold / turn',p.food,p.wood,p.gold);
- el('upkeep').textContent=t('Upkeep: {0} food / turn',u.food);
+ for(const type of ['food','wood','gold']){
+  el(type+'-stock').textContent=state.resources[type];
+  el(type+'-flow').textContent=t('+{0} / −{1} per turn',p[type],u[type]);
+ }
+ const shortage=state.status==='playing'&&state.resources.food+p.food-u.food<=0;
+ el('food-card').classList.toggle('shortage',shortage);
+ el('food-warning').textContent=shortage?t('Food runs out next turn'):'';
+ el('turn-stock').textContent=Math.min(state.turn,30)+'/30';
+ el('map-seed-display').textContent=t('Map {0}',state.seed);
+ el('objective-progress').textContent=t('Explored {0}/45 · Wood {1}/20 · Gold {2}/10',state.seen.length,state.resources.wood,state.resources.gold);
  el('troops').textContent=t('Troops: {0} / {1}',s.troops,3*s.buildings.barracks);
  for(const b of buildButtons){
-  const type=b.dataset.build;
-  el(type+'-level').textContent=t('Level {0} / 3',s.buildings[type]);
+  const type=b.dataset.build,level=s.buildings[type];
+  el(type+'-level').textContent=t('Level {0} / 3',level);
+  b.textContent=t(level>0?upgradeLabels[type]:buildLabels[type]);
   b.disabled=buildStructure(state,type)===state;
+  el(type+'-reason').textContent=b.disabled?t(blockedReason()||(level>=3?'Maximum level.':'Not enough resources.')):'';
  }
  el('recruit').disabled=recruitTroop(state)===state;
+ el('recruit-reason').textContent=el('recruit').disabled?t(blockedReason()||(s.buildings.barracks===0?'Build barracks first.':s.troops>=3*s.buildings.barracks?'Barracks are full.':'Not enough resources.')):'';
 }
 function render(){
  const seen=new Set(state.seen),size=canvas.width/state.map[0].length;
@@ -90,8 +110,6 @@ function render(){
  table.replaceChildren(...rows);
  marker(state.settlement.x,state.settlement.y,'⌂','#fff0c0');
  marker(state.hero.x,state.hero.y,'●','#ffce57');
- const r=state.resources;
- el('stats').textContent=t('Map {0} | Turn {1}/30 | Food {2} | Wood {3}/20 | Gold {4}/10 | Explored {5}/45',state.seed,Math.min(state.turn,30),r.food,r.wood,r.gold,state.seen.length);
  const h=state.hero;
  el('position').textContent=t('Hero: {0}, {1} · {2} · Actions {3} (next turn {4}) · Level {5} · XP {6}',h.x+1,h.y+1,t(state.map[h.y][h.x]),h.moves,3+h.upgrades.scout,h.level,h.experience);
  for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
