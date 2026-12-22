@@ -1,4 +1,4 @@
-import { newGame, RIVAL_GOAL, RIVAL_ACCELERATION_TURN } from './game.mjs?v=5';
+import { newGame, RIVAL_GOAL, RIVAL_ACCELERATION_TURN } from './game.mjs?v=6';
 import { encounterAt } from './combat.mjs';
 
 export const SAVE_VERSION = 1;
