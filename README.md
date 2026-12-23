@@ -13,4 +13,4 @@ Classic keeps the original rules and v1 save format. Rival Frontier adds a deter
 
 [Open the game](https://stanleyll0yd.github.io/FrontierLords/). On a touch screen, tap an adjacent accessible tile or use the direction buttons. With a keyboard, focus the visual map and use arrow keys, or navigate to the direction buttons. Open Text map for terrain and markers in coordinate rows and columns; it opens automatically if Canvas is unavailable.
 
-Run `node --test` with Node.js 24, Bash and GNU tar. `node scripts/qualify-browser.mjs` also requires installed Google Chrome (or `CHROME_BIN` pointing to Chromium). Browser qualification runs on an isolated local copy of the exact Pages archive and does not replace physical device or assistive technology testing.
+Run `node --test` with Node.js 24, Bash, jq and GNU tar. `node scripts/qualify-browser.mjs` also requires installed Google Chrome (or `CHROME_BIN` pointing to Chromium). Browser qualification runs on an isolated local copy of the exact Pages archive and does not replace physical device or assistive technology testing.
