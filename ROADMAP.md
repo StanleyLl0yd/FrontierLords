@@ -3,6 +3,6 @@
 - M1: playable vertical slice completed; published scenario accepted by owner.
 - M2: buildings, recruitment, encounters, combat and upgrade choices integrated and published; owner reported gameplay. Balance remains provisional.
 - M3: versioned local saves, scenario variety, rival AI, accessibility and localization implemented; owner won both modes. Full accessibility qualification remains before release.
-- M4 (active): resource HUD, grouped settlement controls, original visual polish, rival balance and full current-tree audit implemented. Owner desktop gameplay accepted both modes. Rules consolidation, stable translation IDs and automatic staged asset revision implemented without gameplay or save-format changes. Physical mobile and screen-reader accessibility acceptance and 1.0.0 pending.
+- M4 (active): resource HUD, grouped settlement controls, original visual polish, rival balance and full current-tree audit implemented. Owner desktop gameplay accepted both modes. Rules consolidation, stable translation IDs and automatic staged asset revision implemented without gameplay or save-format changes. Owner-approved AGPL-3.0-only license included. Physical mobile and screen-reader accessibility acceptance and 1.0.0 pending.
 
 No paid overage. No automatic release before acceptance. Persistent checkpoint: issue #2.
