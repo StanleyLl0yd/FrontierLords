@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+
+test('OpenCode tooling is isolated with exact registry versions and integrity',()=>{
+ const manifest=JSON.parse(read('tools/opencode/package.json'));
+ const lock=JSON.parse(read('tools/opencode/package-lock.json'));
+ assert.deepEqual(manifest.dependencies,{'@opencode/cli':'2.6.6'});
+ assert.deepEqual(lock.packages[''].dependencies,manifest.dependencies);
+ assert.equal(lock.lockfileVersion,3);
+ for(const [path,pkg] of Object.entries(lock.packages)){
+  if(!path)continue;
+  assert.match(path,/^node_modules\/@opencode\/cli(?:-[a-z0-9-]+)?$/);
+  assert.equal(pkg.version,'2.6.6');
+  assert.match(pkg.resolved,/^https:\/\/registry\.npmjs\.org\/@opencode\/cli(?:-[a-z0-9-]+)?\/-\/cli(?:-[a-z0-9-]+)?-2\.6\.6\.tgz$/);
+  assert.match(pkg.integrity,/^sha512-[A-Za-z0-9+/]{86}==$/);
+ }
+ assert.equal(lock.packages['node_modules/@opencode/cli-linux-x64-baseline'].version,'2.6.6');
+});
+
+test('both delegated workflows use locked installation and only the approved model',()=>{
+ for(const path of ['.github/workflows/opencode-agent.yml','.github/workflows/opencode-smoke.yml']){
+  const workflow=read(path);
+  assert.match(workflow,/npm ci --ignore-scripts --no-audit --no-fund/);
+  assert.doesNotMatch(workflow,/npm install|gpt-6|luna/i);
+  assert.match(workflow,/unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL\n\s+npm ci/);
+  assert.match(workflow,/cli-linux-x64-baseline\/bin\/opencode/);
+  assert.match(workflow,/"model":"opencode-go\/deepseek-v4\.1-flash","small_model":"opencode-go\/deepseek-v4\.1-flash"/);
+ }
+});
