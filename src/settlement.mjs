@@ -1,4 +1,4 @@
-const MAX_LEVEL = 3;
+import {MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST} from './rules.mjs';
 
 const isObject = (value) => value !== null && typeof value === 'object';
 
@@ -15,10 +15,10 @@ function validateSettlement(settlement) {
   }
 
   const { farm, lumberMill, barracks } = settlement.buildings;
-  checkInteger(farm, MAX_LEVEL);
-  checkInteger(lumberMill, MAX_LEVEL);
-  checkInteger(barracks, MAX_LEVEL);
-  checkInteger(settlement.troops, 3 * barracks);
+  checkInteger(farm, MAX_BUILDING_LEVEL);
+  checkInteger(lumberMill, MAX_BUILDING_LEVEL);
+  checkInteger(barracks, MAX_BUILDING_LEVEL);
+  checkInteger(settlement.troops, TROOPS_PER_BARRACKS * barracks);
 }
 
 function validateResources(resources) {
@@ -42,30 +42,13 @@ export function build(settlement, resources, type) {
   validateSettlement(settlement);
   validateResources(resources);
 
-  let cost;
-  let key;
-
-  switch (type) {
-    case 'farm':
-      cost = { wood: 5, gold: 2 };
-      key = 'farm';
-      break;
-    case 'lumberMill':
-      cost = { wood: 4, gold: 3 };
-      key = 'lumberMill';
-      break;
-    case 'barracks':
-      cost = { wood: 8, gold: 5 };
-      key = 'barracks';
-      break;
-    default:
-      return { settlement, resources, ok: false };
-  }
+  if (typeof type!=='string' || !Object.hasOwn(BUILD_COSTS,type)) return { settlement, resources, ok: false };
+  const key=type,cost=BUILD_COSTS[key];
 
   const level = settlement.buildings[key];
 
   if (
-    level >= MAX_LEVEL ||
+    level >= MAX_BUILDING_LEVEL ||
     resources.wood < cost.wood ||
     resources.gold < cost.gold
   ) {
@@ -90,12 +73,12 @@ export function recruit(settlement, resources) {
   validateSettlement(settlement);
   validateResources(resources);
 
-  const capacity = 3 * settlement.buildings.barracks;
+  const capacity = TROOPS_PER_BARRACKS * settlement.buildings.barracks;
 
   if (
     settlement.troops >= capacity ||
-    resources.food < 2 ||
-    resources.gold < 2
+    resources.food < RECRUIT_COST.food ||
+    resources.gold < RECRUIT_COST.gold
   ) {
     return { settlement, resources, ok: false };
   }
@@ -107,8 +90,8 @@ export function recruit(settlement, resources) {
     },
     resources: {
       ...resources,
-      food: resources.food - 2,
-      gold: resources.gold - 2,
+      food: resources.food - RECRUIT_COST.food,
+      gold: resources.gold - RECRUIT_COST.gold,
     },
     ok: true,
   };
