@@ -18,18 +18,17 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Install OpenCode
-        run: npm install --global @opencode/cli@2.6.6
-
       - name: Prepare task
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 \
+          git clone --no-checkout \
             "https://github.com/$GITHUB_REPOSITORY.git" \
             "$RUNNER_TEMP/repository"
 
+          git -C "$RUNNER_TEMP/repository" checkout --detach "$GITHUB_SHA"
           test "$(git -C "$RUNNER_TEMP/repository" rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C "$RUNNER_TEMP/repository" rev-parse --show-object-format)" = sha256
           test -f "$RUNNER_TEMP/repository/tasks/current.md"
 
           mkdir -p "$RUNNER_TEMP/agent"
@@ -37,6 +36,18 @@ jobs:
 
           cp "$RUNNER_TEMP/repository/tasks/current.md" \
             "$RUNNER_TEMP/agent/task.md"
+
+      - name: Install integrity-locked OpenCode CLI
+        shell: bash
+        working-directory: ${{ runner.temp }}/repository/tools/opencode
+        run: |
+          set -euo pipefail
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+          binary="$PWD/node_modules/@opencode/cli-linux-x64-baseline/bin/opencode"
+          test -x "$binary"
+          test "$("$binary" --version)" = "opencode v2.6.6"
+          printf '%s\n' "$(dirname "$binary")" >> "$GITHUB_PATH"
 
       - name: Generate candidate
         shell: bash
