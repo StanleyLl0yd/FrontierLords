@@ -67,8 +67,8 @@ try{
   await cdp('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'local_storage'});
   await navigate(url);
   await evaluate("document.querySelector('#language').value='ru';document.querySelector('#language').dispatchEvent(new Event('change'));true");
-  const layout=await evaluate("({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,lang:document.documentElement.lang})");
-  assert.equal(layout.lang,'ru');assert.equal(layout.width,width);assert.equal(layout.scroll,width);
+  const layout=await evaluate("({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,inner:innerWidth,lang:document.documentElement.lang})");
+  assert.equal(layout.lang,'ru');assert.equal(layout.inner,width);assert.equal(layout.scroll,layout.width);
   const old=await evaluate("document.querySelector('#position').textContent");
   if(mobile){
    const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/11,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/11}})()`);
@@ -88,7 +88,7 @@ try{
   await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('восстановлено')"));
   assert.equal(await evaluate("document.querySelector('#position').textContent"),changed);
   await evaluate("document.querySelector('#map-details').open=true;true");
-  assert.equal(await evaluate("document.documentElement.scrollWidth"),width);
+  assert.equal(await evaluate("document.documentElement.scrollWidth"),layout.width);
   const ax=await cdp('Accessibility.getFullAXTree');
   for(const role of ['table','columnheader','rowheader'])assert.ok(ax.nodes.some(n=>n.role?.value===role&&!n.ignored),role);
   console.log(`PASS ${width}x${height} ${mobile?'touch':'keyboard'} RU save and accessible text map`);
@@ -98,6 +98,8 @@ try{
   await viewport(390,844,true);await navigate(url);
   const result=await evaluate("({hidden:document.querySelector('#map').hidden,fallback:!document.querySelector('#map-fallback').hidden,open:document.querySelector('#map-details').open})");
   assert.deepEqual(result,{hidden:true,fallback:true,open:true});
+  const ax=await cdp('Accessibility.getFullAXTree');
+  for(const role of ['table','columnheader','rowheader'])assert.ok(ax.nodes.some(n=>n.role?.value===role&&!n.ignored),role);
   const old=await evaluate("document.querySelector('#position').textContent");
   const b=await evaluate("(()=>{const e=document.querySelector('[data-move]:enabled');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
   await touch(b.x,b.y);await eventually(async()=>await evaluate("document.querySelector('#position').textContent")!==old);
