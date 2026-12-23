@@ -13,9 +13,9 @@ const site=join(tmp,'site'),profile=join(tmp,'profile'),archive=join(tmp,'artifa
 let server,chrome,ws;
 const pending=new Map();
 let serial=0;
-async function eventually(fn){
- for(let i=0;i<100;i++){try{const result=await fn();if(result)return result;}catch{}await delay(100);}
- throw Error('Timed out waiting for browser state');
+async function eventually(fn,attempts=100,label='browser state'){
+ for(let i=0;i<attempts;i++){try{const result=await fn();if(result)return result;}catch{}await delay(100);}
+ throw Error('Timed out waiting for '+label);
 }
 async function cdp(method,params={}){
  const id=++serial;
@@ -54,9 +54,10 @@ try{
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+'/';
- chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let chromeLog='';chrome.stderr.on('data',data=>{chromeLog=(chromeLog+data).slice(-4096);});
  chrome.on('error',e=>console.error(e.message));
- const port=await eventually(()=>readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);
+ const port=await eventually(()=>readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0],400,'Chrome DevTools port').catch(e=>{console.error(chromeLog);throw e;});
  const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true});});
