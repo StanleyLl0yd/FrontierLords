@@ -9,3 +9,8 @@ Choose a map seed from 0 to 4294967295 before starting a new scenario. Seed 42 i
 
 Classic keeps the original rules and v1 save format. Rival Frontier adds a deterministic opponent that claims one adjacent unexplored land tile per turn (up to two starting with turn 8), preferring forest or hills. The first claim starts at the edge of the map; if surrounded, the rival can start from a new edge tile. Exploration blocks expansion; entering and clearing a rival tile removes its claim. The rival wins at 24 claims unless the player achieves victory on that turn. Rival saves use v3. Existing v2 saves load without progress loss and use the stronger rival rules on subsequent turns; classic v1 saves are unchanged. Both modes support the map seed selector, English/Russian, keyboard movement when the map is focused, and a text alternative to the terrain map.
 
+### Play and verify
+
+[Open the game](https://stanleyll0yd.github.io/FrontierLords/). On a touch screen, tap an adjacent accessible tile or use the direction buttons. With a keyboard, focus the visual map and use arrow keys, or navigate to the direction buttons. Open Text map for terrain and markers in coordinate rows and columns; it opens automatically if Canvas is unavailable.
+
+Run `node --test` with Node.js 24, Bash and GNU tar. `node scripts/qualify-browser.mjs` also requires installed Google Chrome (or `CHROME_BIN` pointing to Chromium). Browser qualification runs on an isolated local copy of the exact Pages archive and does not replace physical device or assistive technology testing.
