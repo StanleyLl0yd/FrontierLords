@@ -43,7 +43,10 @@ test('OpenCode smoke fails if the sole authorized model fails',()=>{
 });
 test('required CI qualifies the exact PR head and merge result',()=>{
  const workflow=read('.github/workflows/ci.yml');
- const head=workflow.indexOf('name: Qualify exact pull-request head');
+ const headJob=workflow.indexOf('  pr_head:');
+ const mergeJob=workflow.indexOf('  merge_result:');
+ const requiredJob=workflow.indexOf('  tests:');
+ const head=workflow.indexOf('name: Checkout exact pull-request head');
  const expected=workflow.indexOf('EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}',head);
  const fetchHead=workflow.indexOf('git fetch origin "refs/pull/$PR_NUMBER/head"',head);
  const verifyFetched=workflow.indexOf('git rev-parse FETCH_HEAD',head);
@@ -53,6 +56,14 @@ test('required CI qualifies the exact PR head and merge result',()=>{
  const merge=workflow.indexOf('name: Checkout exact merge result',head);
  const mergeUnit=workflow.indexOf('node --test',merge);
  const mergeBrowser=workflow.indexOf('node scripts/qualify-browser.mjs',merge);
- assert.ok(head>=0&&expected>head&&fetchHead>expected&&verifyFetched>fetchHead&&headCheckout>verifyFetched&&headUnit>headCheckout&&headBrowser>headUnit);
- assert.ok(merge>headBrowser&&mergeUnit>merge&&mergeBrowser>mergeUnit);
+ assert.ok(headJob>=0&&mergeJob>headJob&&requiredJob>mergeJob);
+ assert.ok(workflow.indexOf('runs-on: ubuntu-latest',headJob)>headJob);
+ assert.ok(workflow.indexOf('runs-on: ubuntu-latest',mergeJob)>mergeJob);
+ const aggregate=workflow.slice(requiredJob);
+ assert.match(aggregate,/if: always\(\)/);
+ assert.match(aggregate,/needs: \[pr_head, merge_result\]/);
+ assert.match(aggregate,/test "\$PR_HEAD_RESULT" = success/);
+ assert.match(aggregate,/test "\$MERGE_RESULT" = success/);
+ assert.ok(head>=headJob&&head<mergeJob&&expected>head&&fetchHead>expected&&verifyFetched>fetchHead&&headCheckout>verifyFetched&&headUnit>headCheckout&&headBrowser>headUnit);
+ assert.ok(merge>=mergeJob&&merge<requiredJob&&mergeUnit>merge&&mergeBrowser>mergeUnit);
 });
