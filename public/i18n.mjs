@@ -1,4 +1,6 @@
 const messages=Object.freeze({
+ "license.source":["Source code","Исходный код"],
+ "license.warranty":["No warranty.","Без гарантий."],
  "hud.resources":["Resources","Ресурсы"],
  "hud.food":["Food","Пища"],
  "hud.wood":["Wood","Дерево"],
