@@ -8,7 +8,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: opencode-agent
+  group: opencode-go
   cancel-in-progress: false
 
 jobs:
@@ -73,6 +73,8 @@ jobs:
             | jq -er '.access_token | strings | select(length > 0)')
 
           echo "::add-mask::$token"
+
+          curl -fsS --max-time 30 https://opencode.ai/inference/go/v1/usage -H "Authorization: Bearer $token" | bash "$RUNNER_TEMP/repository/scripts/check-opencode-quota.sh"
 
           export OPENCODE_API_KEY="$token"
           export OPENCODE_GO_API_KEY="$token"
