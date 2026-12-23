@@ -22,7 +22,7 @@ test('rival expands deterministically into unexplored non-water territory and ca
   assert.ok(a.rival.length<=previous.rival.length+(previous.turn>=8?2:1));
   for(const k of a.rival){
    const [x,y]=k.split(',').map(Number);
-   assert.notEqual(a.map[y][x],'water');assert.ok(!a.seen.includes(k));
+   assert.notEqual(a.map[y][x],'terrain.water');assert.ok(!a.seen.includes(k));
   }
   assert.deepEqual(decodeSave(encodeSave(a)),a);
   if(a.status==='playing'&&a.resources.food<5){a=gatherFood(a);b=gatherFood(b);}
@@ -54,10 +54,10 @@ test('rival save rejects invalid claims and unsupported versions',()=>{
  }
 });
 test('localization preserves template values, handles unsupported languages and translates terrain',()=>{
- assert.equal(translate('ru','Level {0} / 3',2),'Уровень 2 / 3');
- assert.equal(translate('en','Level {0} / 3',2),'Level 2 / 3');
- assert.equal(translate('ru','water'),'вода');
- assert.equal(translate('fr','water'),'water');
+ assert.equal(translate('ru','building.level',2,3),'Уровень 2 / 3');
+ assert.equal(translate('en','building.level',2,3),'Level 2 / 3');
+ assert.equal(translate('ru','terrain.water'),'вода');
+ assert.equal(translate('fr','terrain.water'),'water');
 });
 
 test('v2 rival saves migrate unchanged while v2 keeps its historical claim limit',()=>{
