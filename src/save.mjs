@@ -1,4 +1,5 @@
-import { newGame, RIVAL_GOAL, RIVAL_ACCELERATION_TURN } from './game.mjs?v=7';
+import { newGame } from './game.mjs';
+import {MAP_SIZE,CENTER,TURN_LIMIT,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,HERO_MAX_LEVEL,MAX_ENCOUNTER_XP,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_SEED,meetsObjective,levelForExperience} from './rules.mjs';
 import { encounterAt } from './combat.mjs';
 
 export const SAVE_VERSION = 1;
@@ -6,7 +7,7 @@ const LEGACY_RIVAL_SAVE_VERSION = 2;
 export const RIVAL_SAVE_VERSION = 3;
 
 const MAX_TEXT = 32768;
-const MAX_CELL = 10;
+const MAX_CELL = MAP_SIZE-1;
 const MAX_SAFE_RESOURCE = 10000;
 const ENVELOPE_KEYS = ['version', 'state'];
 const GAME_KEYS = ['seed', 'map', 'turn', 'hero', 'settlement', 'resources', 'seen', 'pendingEncounter', 'resolvedEncounters', 'status'];
@@ -17,7 +18,7 @@ const SETTLEMENT_KEYS = ['x', 'y', 'buildings', 'troops'];
 const BUILDING_KEYS = ['farm', 'lumberMill', 'barracks'];
 const RESOURCE_KEYS = ['food', 'wood', 'gold'];
 const PENDING_KEYS = ['strength', 'rewardGold', 'experience', 'x', 'y', 'fromX', 'fromY'];
-const COORD = /^(?:10|[0-9]),(?:10|[0-9])$/;
+const COORD = /^(?:0|[1-9][0-9]*),(?:0|[1-9][0-9]*)$/;
 
 function invalid() {
   throw new Error('invalid save');
@@ -62,15 +63,15 @@ function parseHero(raw) {
   exact(raw, HERO_KEYS);
   const { x, y, moves, level, experience } = raw;
   if (!isIntegerIn(x, 0, MAX_CELL) || !isIntegerIn(y, 0, MAX_CELL)) invalid();
-  if (!isIntegerIn(experience, 0, 605)) invalid();
-  if (!Number.isInteger(level) || level !== Math.min(5, 1 + Math.floor(experience / 5))) invalid();
+  if (!isIntegerIn(experience, 0, MAP_SIZE*MAP_SIZE*MAX_ENCOUNTER_XP)) invalid();
+  if (!Number.isInteger(level) || level !== levelForExperience(experience)) invalid();
 
   const upgrades = exact(raw.upgrades, UPGRADE_KEYS);
   const command = upgrades.command;
   const scout = upgrades.scout;
-  if (!isIntegerIn(command, 0, 4) || !isIntegerIn(scout, 0, 4)) invalid();
+  if (!isIntegerIn(command, 0, HERO_MAX_LEVEL-1) || !isIntegerIn(scout, 0, HERO_MAX_LEVEL-1)) invalid();
   if (command + scout > level - 1) invalid();
-  if (!isIntegerIn(moves, 0, 3 + scout)) invalid();
+  if (!isIntegerIn(moves, 0, BASE_MOVES + scout)) invalid();
 
   return { x, y, moves, level, experience, upgrades: { command, scout } };
 }
@@ -79,9 +80,9 @@ function parseSettlement(raw) {
   exact(raw, SETTLEMENT_KEYS);
   const { x, y, troops } = raw;
   const { farm, lumberMill, barracks } = exact(raw.buildings, BUILDING_KEYS);
-  if (!isIntegerIn(x, 5, 5) || !isIntegerIn(y, 5, 5)) invalid();
-  if (!isIntegerIn(farm, 0, 3) || !isIntegerIn(lumberMill, 0, 3) || !isIntegerIn(barracks, 0, 3)) invalid();
-  if (!isIntegerIn(troops, 0, 3 * barracks)) invalid();
+  if (!isIntegerIn(x, CENTER, CENTER) || !isIntegerIn(y, CENTER, CENTER)) invalid();
+  if (!isIntegerIn(farm, 0, MAX_BUILDING_LEVEL) || !isIntegerIn(lumberMill, 0, MAX_BUILDING_LEVEL) || !isIntegerIn(barracks, 0, MAX_BUILDING_LEVEL)) invalid();
+  if (!isIntegerIn(troops, 0, TROOPS_PER_BARRACKS * barracks)) invalid();
   return { buildings: { farm, lumberMill, barracks }, troops, x, y };
 }
 
@@ -93,7 +94,7 @@ function parseResources(raw) {
 }
 
 function parseCoordinateList(raw) {
-  if (!Array.isArray(raw) || raw.length > 121) invalid();
+  if (!Array.isArray(raw) || raw.length > MAP_SIZE*MAP_SIZE) invalid();
   const items = [];
   const set = new Set();
   for (let i = 0; i < raw.length; i++) {
@@ -102,7 +103,7 @@ function parseCoordinateList(raw) {
     const comma = text.indexOf(',');
     const x = Number(text.slice(0, comma));
     const y = Number(text.slice(comma + 1));
-    if (text !== key(x, y)) invalid();
+    if (!isIntegerIn(x,0,MAX_CELL) || !isIntegerIn(y,0,MAX_CELL) || text !== key(x, y)) invalid();
     set.add(text);
     items.push({ text, x, y });
   }
@@ -124,16 +125,16 @@ function normalizeState(raw, gameInput, rivalMode, legacyRival = false) {
   exact(raw, rivalMode ? [...keys,'rival'] : keys);
 
   const seed = raw.seed;
-  if (!isIntegerIn(seed, 0, 0xffffffff)) invalid();
+  if (!isIntegerIn(seed, 0, MAX_SEED)) invalid();
   const base = newGame(seed);
   const map = base.map;
   if (gameInput && !sameMap(raw.map, map)) invalid();
 
   const turn = raw.turn;
-  if (!isIntegerIn(turn, 1, 31)) invalid();
+  if (!isIntegerIn(turn, 1, TURN_LIMIT+1)) invalid();
   const status = raw.status;
   if (status !== 'playing' && status !== 'victory' && status !== 'defeat') invalid();
-  if (status === 'playing' && turn > 30) invalid();
+  if (status === 'playing' && turn > TURN_LIMIT) invalid();
 
   const hero = parseHero(raw.hero);
   if (map[hero.y][hero.x] === 'water') invalid();
@@ -142,7 +143,7 @@ function normalizeState(raw, gameInput, rivalMode, legacyRival = false) {
   const resources = parseResources(raw.resources);
 
   const seen = parseCoordinateList(raw.seen);
-  requireReveal(seen.set, 5, 5);
+  requireReveal(seen.set, CENTER, CENTER);
   requireReveal(seen.set, hero.x, hero.y);
 
   const resolved = parseCoordinateList(raw.resolvedEncounters);
@@ -191,7 +192,7 @@ function normalizeState(raw, gameInput, rivalMode, legacyRival = false) {
     const maxClaims = turn-1+(legacyRival?0:Math.max(0,turn-RIVAL_ACCELERATION_TURN));
     if(claims.items.length>Math.min(maxClaims,RIVAL_GOAL))invalid();
     for(const tile of claims.items){
-      if(map[tile.y][tile.x]==='water'||tile.text==='5,5')invalid();
+      if(map[tile.y][tile.x]==='water'||tile.text===key(CENTER,CENTER))invalid();
       if(tile.text===key(hero.x,hero.y)&&!pendingEncounter&&status!=='defeat')invalid();
     }
     rival=claims.items.map(tile=>tile.text);
@@ -200,12 +201,10 @@ function normalizeState(raw, gameInput, rivalMode, legacyRival = false) {
   const unresolvedHero = encounterAt(seed, hero.x, hero.y) && !resolved.set.has(key(hero.x, hero.y));
   if ((status === 'playing' && !pendingEncounter || status === 'victory') && unresolvedHero) invalid();
   if (status === 'victory') {
-    if (turn < 2 || resources.food <= 0 || seen.set.size < 45 ||
-        resources.wood < 20 || resources.gold < 10) invalid();
+    if (turn < 2 || resources.food <= 0 || !meetsObjective(seen.set.size,resources)) invalid();
   } else if (status === 'defeat') {
-    if (turn < 31 && resources.food > 0 && !unresolvedHero && rival?.length!==RIVAL_GOAL) invalid();
-    if (turn === 31 && resources.food > 0 && resources.wood >= 20 &&
-        resources.gold >= 10 && seen.set.size >= 45) invalid();
+    if (turn < TURN_LIMIT+1 && resources.food > 0 && !unresolvedHero && rival?.length!==RIVAL_GOAL) invalid();
+    if (turn === TURN_LIMIT+1 && resources.food > 0 && meetsObjective(seen.set.size,resources)) invalid();
   }
 
   return {
