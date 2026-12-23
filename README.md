@@ -1,32 +1,41 @@
+![Frontier Lords banner](docs/assets/frontier-lords-banner.svg)
+
 # Frontier Lords
+
+[![CI](https://github.com/StanleyLl0yd/FrontierLords/actions/workflows/ci.yml/badge.svg)](https://github.com/StanleyLl0yd/FrontierLords/actions/workflows/ci.yml)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+
+*English · [Русский](README.ru.md)*
 
 *A village at the edge of the map. One hero. And just enough trouble for one more turn.*
 
-[Русская версия — README.ru.md](README.ru.md)
-
-Frontier Lords is a single-player fantasy strategy game about building a home on the frontier. Set out across a fresh random map, gather food, wood, and gold, and turn a handful of supplies into a settlement with a future. The land has its own ideas, and sometimes they arrive as an encounter.
-
-## A little room to roam
-
-- **Explore** a fog-covered map with plains, forests, hills, and the occasional stretch of water that is very firm about being water.
-- **Build** farms, lumber mills, and barracks. Keep the pantry stocked; food is not a decorative resource.
-- **Lead your hero** through encounters, choose upgrades, and bring home the rewards.
-- **Pick your frontier.** Classic leaves you to the wilderness. Rival Frontier adds a neighbor who steadily claims unexplored land and can win if you leave too much of it unattended. Consider this friendly notice.
-
-Win by exploring the frontier, gathering what your settlement needs, and keeping everyone fed. Easier to say before the next turn begins.
+Frontier Lords is a solo, turn-based fantasy game about building a settlement on the wild edge of the map. Each new game hands you a fresh random map to explore, a modest stock of food, wood, and gold, and one hero to send into the fog.
 
 ## Play
 
-[Open Frontier Lords in your browser](https://stanleyll0yd.github.io/FrontierLords/).
+<p align="center"><img src="docs/assets/frontier-lords-icon.svg" alt="Frontier Lords icon" width="112"></p>
 
-Use the mouse or touch controls to move across adjacent tiles. On a keyboard, focus the map and use the arrow keys; direction buttons are there too. The text map offers another way to read the terrain and markers. English and Russian are both available.
+**[Open Frontier Lords in your browser.](https://stanleyll0yd.github.io/FrontierLords/)**
 
-Your progress is saved in this browser on this device. There are no accounts or cloud saves, so come back in the same browser if you want to continue the campaign.
+Click or tap a neighboring tile to move, use the arrow keys while the map has focus, or pick a direction button. The text map spells out the terrain and markers. You can play in English or Russian.
+
+Your progress saves in this browser on this device. There are no accounts, no cloud saves, and no telemetry—return in the same browser and carry on.
+
+## What you'll do
+
+- **Explore.** Every step reveals more of the map. The fog lifts one tile at a time, and the frontier is not going to settle itself.
+- **Build a home.** Raise farms, lumber mills, and barracks. Farms feed the settlement, lumber mills supply wood, and barracks let you recruit troops. Wood and gold fund construction, so every new building is a small bet on the turns ahead.
+- **Lead your hero.** Encounters show you the matchup before you choose. Fight, or retreat and come back later. Victories bring gold and experience, and each new level gives you a point to spend on stronger command in battle or extra actions on future turns. A lost fight ends the run, so the retreat button is there for a reason.
+- **Choose your frontier.** In Classic, the map is yours alone. Rival Frontier adds a second claimant who steadily takes unexplored land and is not content to lose; you can reclaim tiles by moving in and clearing any encounter there.
+
+## How to win
+
+Uncover 45 tiles and have 20 wood and 10 gold on hand by the end of turn 30. Keep food above zero, and in Rival Frontier finish before the rival claims 24 tiles. Simple on paper; the map has other ideas.
 
 ## A small favor
 
-If you enjoy your time on the frontier, a [star on GitHub](https://github.com/StanleyLl0yd/FrontierLords) is a small, much-appreciated way to help others find it.
+If Frontier Lords is a pleasant place to spend a few turns, a [star on GitHub](https://github.com/StanleyLl0yd/FrontierLords) helps other players find it. No pressure either way—the settlement is glad to have you.
 
 ## License
 
-Frontier Lords is free software under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+Frontier Lords is free software, shared under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).

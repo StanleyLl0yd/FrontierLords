@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="fl-icon-title fl-icon-desc">
+  <title id="fl-icon-title">Frontier Lords icon</title>
+  <desc id="fl-icon-desc">A rounded dark ink badge framing a frontier landscape with a gold sun, a rival red star, ochre hills, forest, sage plains and a blue river. A red-roofed village stands at left and a large blue and gold hero shield fills the center.</desc>
+
+  <defs>
+    <clipPath id="fl-icon-clip">
+      <rect x="15" y="15" width="226" height="226" rx="45"/>
+    </clipPath>
+    <linearGradient id="fl-icon-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f9f0dc"/>
+      <stop offset="1" stop-color="#efdcb5"/>
+    </linearGradient>
+    <linearGradient id="fl-icon-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a9bba"/>
+      <stop offset="1" stop-color="#327b9f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ink badge with transparent rounded corners -->
+  <rect x="6" y="6" width="244" height="244" rx="52" fill="#171e1a"/>
+
+  <g clip-path="url(#fl-icon-clip)">
+    <!-- Sky -->
+    <rect x="15" y="15" width="226" height="226" fill="url(#fl-icon-sky)"/>
+
+    <!-- Sun -->
+    <circle cx="190" cy="58" r="35" fill="#f1d58e" opacity="0.4"/>
+    <circle cx="190" cy="58" r="23" fill="#e6b84d"/>
+    <circle cx="184" cy="51" r="12" fill="#f0ca72" opacity="0.85"/>
+
+    <!-- Rival red star -->
+    <path d="M 54 38 L 58.7 49.53 L 71.12 50.44 L 61.61 58.47 L 64.58 70.56 L 54 64 L 43.42 70.56 L 46.39 58.47 L 36.88 50.44 L 49.3 49.53 Z" fill="#d94d4b" stroke="#2a1419" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M 54 38 L 58.7 49.53 L 71.12 50.44 L 61.61 58.47 L 64.58 70.56 L 54 64 L 43.42 70.56 L 46.39 58.47 L 36.88 50.44 L 49.3 49.53 Z" fill="none" stroke="#f59b96" stroke-width="4" stroke-linejoin="round" transform="translate(54 56) scale(0.48) translate(-54 -56)"/>
+
+    <!-- Pale distant ridge -->
+    <path d="M 15 136 C 48 124 78 132 108 118 C 140 104 176 118 208 112 C 224 110 236 118 241 126 L 241 170 L 15 170 Z" fill="#d9be88"/>
+
+    <!-- Ochre hills -->
+    <path d="M 15 156 C 38 138 60 128 88 142 C 108 152 122 146 142 136 C 162 126 182 134 204 130 C 220 127 232 138 241 146 L 241 190 L 15 190 Z" fill="#c9a66a" stroke="#6d4d2b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 42 146 C 58 136 72 134 88 142" fill="none" stroke="#e5c88f" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+
+    <!-- Sage plains -->
+    <rect x="15" y="182" width="226" height="59" fill="#b8c772"/>
+    <path d="M 15 217 C 55 202 95 208 130 220 C 160 230 200 224 241 210 L 241 241 L 15 241 Z" fill="#a9ba64" opacity="0.9"/>
+
+    <!-- Forest belt and canopies -->
+    <path d="M 15 180 C 44 160 76 162 104 170 C 130 178 156 160 186 166 C 208 170 228 164 241 170 L 241 206 L 15 206 Z" fill="#396747" stroke="#173726" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="48" cy="159" r="14" fill="#396747" stroke="#173726" stroke-width="3"/>
+    <circle cx="78" cy="165" r="11" fill="#396747" stroke="#173726" stroke-width="3"/>
+    <circle cx="210" cy="167" r="13" fill="#396747" stroke="#173726" stroke-width="3"/>
+    <path d="M 42 153 C 44 148 49 146 54 147" fill="none" stroke="#6a996c" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+    <path d="M 205 162 C 207 158 211 156 215 157" fill="none" stroke="#6a996c" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Blue river -->
+    <path d="M 197 160 C 186 181 208 195 198 214 C 193 225 204 234 200 242 L 241 242 L 241 207 C 229 196 230 179 219 160 Z" fill="url(#fl-icon-water)" stroke="#1c4e63" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M 198 168 C 191 183 207 196 200 210" fill="none" stroke="#f4e6c5" stroke-width="2.5" stroke-linecap="round" opacity="0.55"/>
+    <g fill="none" stroke="#a9d8e8" stroke-width="2.5" stroke-linecap="round" opacity="0.85">
+      <path d="M 205 180 Q 209 176 213 180 Q 217 184 221 180"/>
+      <path d="M 205 204 Q 210 200 215 204 Q 220 208 225 204"/>
+      <path d="M 207 228 Q 212 224 217 228 Q 222 232 227 228"/>
+    </g>
+
+    <!-- Red-roofed village -->
+    <g stroke-linejoin="round">
+      <ellipse cx="52" cy="195" rx="33" ry="5.5" fill="#344a2a" opacity="0.26"/>
+      <!-- watchtower behind -->
+      <rect x="46" y="154" width="14" height="34" fill="#f4e6c5" stroke="#171e1a" stroke-width="2.8"/>
+      <path d="M 42 156 L 53 140 L 64 156 Z" fill="#c15a3b" stroke="#171e1a" stroke-width="2.8"/>
+      <path d="M 53 142 L 53 134" fill="none" stroke="#171e1a" stroke-width="2" stroke-linecap="round"/>
+      <path d="M 53 134 L 63 137 L 53 141 Z" fill="#e6b84d" stroke="#171e1a" stroke-width="1.8"/>
+      <rect x="50" y="163" width="5" height="7" rx="1.5" fill="#3986a8" stroke="#171e1a" stroke-width="1.8"/>
+      <!-- left house -->
+      <rect x="26" y="172" width="25" height="21" fill="#f4e6c5" stroke="#171e1a" stroke-width="2.8"/>
+      <path d="M 21 174 L 38.5 156 L 56 174 Z" fill="#c15a3b" stroke="#171e1a" stroke-width="2.8"/>
+      <path d="M 35 193 L 35 181 Q 38.5 177 42 181 L 42 193 Z" fill="#5c402d" stroke="#171e1a" stroke-width="2"/>
+      <rect x="28.5" y="179" width="6" height="6" rx="1.5" fill="#f6d683" stroke="#171e1a" stroke-width="1.8"/>
+      <!-- right house -->
+      <rect x="58" y="178" width="20" height="16" fill="#f4e6c5" stroke="#171e1a" stroke-width="2.6"/>
+      <path d="M 54 180 L 68 164 L 82 180 Z" fill="#c15a3b" stroke="#171e1a" stroke-width="2.6"/>
+      <rect x="62" y="183" width="5" height="6" rx="1.5" fill="#f6d683" stroke="#171e1a" stroke-width="1.8"/>
+    </g>
+
+    <!-- Shield shadow -->
+    <ellipse cx="128" cy="218" rx="42" ry="10" fill="#344426" opacity="0.3"/>
+
+    <!-- Blue and gold hero shield -->
+    <g transform="translate(76 82)" stroke-linejoin="round">
+      <path d="M 52 4 C 66 14 84 16 98 16 L 96 66 C 94 98 78 122 52 140 C 26 122 10 98 8 66 L 6 16 C 20 16 38 14 52 4 Z" fill="#e6b84d" stroke="#171e1a" stroke-width="5"/>
+      <path d="M 52 16 C 63 23 76 25 87 25 L 85.5 65 C 83.8 91 71.5 111 52 126 C 32.5 111 20.2 91 18.5 65 L 17 25 C 28 25 41 23 52 16 Z" fill="#2f71aa" stroke="#171e1a" stroke-width="2.5"/>
+      <path d="M 52 20 C 41 27 29 30 21 30 L 22.5 65 C 24 89 34 107 52 121 Z" fill="#3f86bf" opacity="0.55"/>
+      <path d="M 22.5 35 C 21.5 57 24 80 35 100" fill="none" stroke="#a6d5e8" stroke-width="3.5" stroke-linecap="round" opacity="0.5"/>
+      <path d="M 52 44 L 73 66 L 61 66 L 52 56 L 43 66 L 31 66 Z" fill="#f4e6c5" stroke="#171e1a" stroke-width="2"/>
+      <path d="M 52 72 L 62 83 L 52 94 L 42 83 Z" fill="#f4e6c5" stroke="#171e1a" stroke-width="2"/>
+    </g>
+
+    <!-- Foreground grass -->
+    <g fill="none" stroke="#4f7339" stroke-width="3" stroke-linecap="round">
+      <path d="M 36 231 Q 33 222 28 218 M 36 231 Q 37 220 40 214 M 36 231 Q 41 224 47 220"/>
+      <path d="M 180 230 Q 178 224 174 221 M 180 230 Q 181 222 184 218 M 180 230 Q 185 225 190 223"/>
+    </g>
+    <g fill="#f4e6c5">
+      <circle cx="30" cy="210" r="2.6"/>
+      <circle cx="222" cy="222" r="2.4"/>
+    </g>
+    <g fill="#e6b84d">
+      <circle cx="30" cy="210" r="1.1"/>
+      <circle cx="222" cy="222" r="1"/>
+    </g>
+  </g>
+
+  <!-- Subtle inner keyline -->
+  <rect x="16" y="16" width="224" height="224" rx="44" fill="none" stroke="#f4e6c5" stroke-width="2" opacity="0.22"/>
+</svg>
