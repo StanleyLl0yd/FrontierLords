@@ -1,2 +1,25 @@
 # Frontier Lords
 A compact single-player turn-based fantasy settlement strategy with RPG exploration. Start with a frontier village and one hero. Each turn allocate resources, build, explore, recruit or defend; end turn resolves production and threats. A seeded grid map has fog of war, terrain and encounters. Resources: food, wood, gold. Hero gains experience and chooses upgrades. Combat initially uses transparent deterministic strength calculations with meaningful retreat choices. Win by securing the frontier objective; lose if settlement falls. Target 30–60 minute sessions. Desktop browser first, responsive controls, localized in English and Russian. Local versioned saves; no accounts or telemetry. Original setting and artwork. Initial numbers are provisional and must be playtested.
+
+## 1.0.5 visual world expansion (owner-approved)
+
+Art direction: original detailed painterly 2D medieval fantasy, natural proportions, restrained natural colors, soft shadows and coherent lighting. Classic fantasy strategy artwork is a stylistic reference only; do not copy third-party assets or recognizable franchise designs. Record asset provenance and licensing. All distributed assets must be compatible with AGPL-3.0-only distribution.
+
+- Forests: varied tree silhouettes, species, density, canopies and shadows; irregular natural edges.
+- Meadows: varied grass, flowers, stones and subtle ground texture.
+- Hills: readable relief, slopes, rocky outcrops and shading.
+- Water: organic shorelines, depth, reflections and waves.
+- Terrain: visually continuous transitions across logical square cells; deterministic visual variation independent of gameplay randomness.
+- Hero and rival: distinct recognizable character figures rather than abstract markers; clear selection and position at all zoom levels.
+- Settlement: houses, fortifications and visible development reflecting existing state.
+- Future objects: original cave entrances, treasure chests, ruins and mines, prepared as reusable art; interactive mechanics deferred to 1.1.0. Do not show misleading interactive objects in 1.0.5.
+- Fog: natural shading without revealing hidden terrain or objects. Maintain legibility and text fallback.
+- UI: coherent fantasy presentation with clear resource values, controls and readable contrast.
+
+World: target 21×21 for new games (441 cells versus 121 in 1.0.0). Preserve square logical grid, random map selection and deterministic explicit seeds. Qualify reachable objectives and meaningful exploration. Rebalance new-game rules through a separate versioned profile; preserve old map dimensions, seeds, rules and progress when restoring v1–v3 saves. Do not silently migrate legacy worlds to larger maps. Introduce a new save version if required.
+
+Navigation: pan and zoom, center on hero, minimap with viewport indication; support mouse, keyboard and touch. Keep usable tile sizes on smartphones, accurate hit testing under camera transforms, and avoid accidental moves while panning. Minimap must respect fog of war.
+
+Implementation: retain native Canvas, ES modules and CSS; layered terrain, original sprites and overlays; cache static artwork where useful. No backend, runtime dependencies, external asset requests, telemetry or paid infrastructure. Include new assets in deterministic Pages packaging and content revision.
+
+Acceptance: visually recognizable standalone fantasy strategy rather than prototype; consistent art across terrain and objects; both modes playable on desktop and physical smartphone, including camera/minimap; target 30–60 minute sessions; legacy saves restore unchanged; deterministic tests, generation/reachability checks, fog and input regression tests, browser qualification and full repository security/quality audit pass. Owner visual and gameplay acceptance before release. Dedicated screen-reader acceptance remains out of scope; retain keyboard controls and text fallback.
