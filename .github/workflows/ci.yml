@@ -26,19 +26,13 @@ jobs:
           node-version: '24'
       - run: node --test
         working-directory: ${{ runner.temp }}/game
-      - name: Resolve OpenCode lock candidate without execution
+      - name: Qualify locked CLI install without lifecycle scripts
         if: github.event_name == 'pull_request' && github.head_ref == 'm4-opencode-lock'
         shell: bash
+        working-directory: ${{ runner.temp }}/game/tools/opencode
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/lock-candidate"
-          cd "$RUNNER_TEMP/lock-candidate"
-          printf '%s\n' '{"name":"frontierlords-opencode-tooling","version":"1.0.0","private":true,"dependencies":{"@opencode/cli":"2.6.6"}}' > package.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.event_name == 'pull_request' && github.head_ref == 'm4-opencode-lock'
-        with:
-          name: opencode-lock-candidate
-          path: ${{ runner.temp }}/lock-candidate/package*.json
-          retention-days: 1
-          if-no-files-found: error
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+          find node_modules/@opencode/cli-linux-x64-baseline -maxdepth 3 -type f -printf '%p\n'
+          test -x node_modules/@opencode/cli-linux-x64-baseline/bin/opencode
+          node_modules/@opencode/cli-linux-x64-baseline/bin/opencode --version
