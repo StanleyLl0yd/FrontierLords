@@ -26,13 +26,3 @@ jobs:
           node-version: '24'
       - run: node --test
         working-directory: ${{ runner.temp }}/game
-      - name: Qualify locked CLI install without lifecycle scripts
-        if: github.event_name == 'pull_request' && github.head_ref == 'm4-opencode-lock'
-        shell: bash
-        working-directory: ${{ runner.temp }}/game/tools/opencode
-        run: |
-          set -euo pipefail
-          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
-          find node_modules/@opencode/cli-linux-x64-baseline -maxdepth 3 -type f -printf '%p\n'
-          test -x node_modules/@opencode/cli-linux-x64-baseline/bin/opencode
-          node_modules/@opencode/cli-linux-x64-baseline/bin/opencode --version
