@@ -1,12 +1,13 @@
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/game.mjs?v=7';
+import {TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,MAX_SEED} from './src/rules.mjs';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
-import {encodeSave,decodeSave} from './src/save.mjs?v=7';
-import {createSaveSlot} from './save-slot.mjs?v=7';
-import {translate} from './i18n.mjs?v=7';
-import {pointerCell} from './map-input.mjs?v=7';
-import {drawTerrain,drawMarker} from './map-art.mjs?v=7';
+import {encodeSave,decodeSave} from './src/save.mjs';
+import {createSaveSlot} from './save-slot.mjs';
+import {translate} from './i18n.mjs';
+import {pointerCell} from './map-input.mjs';
+import {drawTerrain,drawMarker} from './map-art.mjs';
 const el=id=>document.getElementById(id);
-if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')){
+if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -20,8 +21,8 @@ if(!ctx){
 let lang='en';
 try{if(localStorage.getItem('frontierlords.language')==='ru')lang='ru';}catch{}
 const t=(key,...values)=>translate(lang,key,...values);
-const staticText=[...document.querySelectorAll('h2,h3,header p,button,label,.legend,aside > p:not([id]),[data-text],#scenario-mode option')].map(e=>[e,e.textContent]);
-const ariaText=[...document.querySelectorAll('[aria-label]')].map(e=>[e,e.getAttribute('aria-label')]);
+const staticText=[...document.querySelectorAll('[data-text]')].map(e=>[e,e.dataset.text]);
+const ariaText=[...document.querySelectorAll('[data-aria]')].map(e=>[e,e.dataset.aria]);
 function localize(){
  document.documentElement.lang=lang;
  el('language').value=lang;
@@ -33,18 +34,18 @@ const buttons=[...document.querySelectorAll('[data-move]')];
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
 const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,decode:decodeSave,
- confirmReplace:()=>window.confirm(t('Replace the unavailable or changed local save with the current game?'))});
+ confirmReplace:()=>window.confirm(t('save.confirm'))});
 const restored=slot.restore();
 let state=restored.state??newGame();
 el('scenario-seed').value=String(state.seed);
 el('scenario-mode').value=state.rival?'rival':'classic';
 const saveMessages={
- empty:'Progress saves automatically on this device.',
- restored:'Saved progress restored.',
- unreadable:'Could not restore the save. Autosave paused; use Save now to replace it.',
- conflict:'Save changed in another tab. Reload or use Save now to replace it.',
- saved:'Progress saved on this device.',
- failed:'Could not save progress. Your game continues; try Save now again.'
+ empty:'save.empty',
+ restored:'save.restored',
+ unreadable:'save.unreadable',
+ conflict:'save.conflict',
+ saved:'save.saved',
+ failed:'save.failed'
 };
 let saveStatus=restored.status,message='';
 function showSave(){el('save-status').textContent=t(saveMessages[saveStatus]);}
@@ -54,36 +55,43 @@ function persistSave(explicit=false){
  showSave();
 }
 const upgradeLabels={
- farm:'Upgrade farm (5 wood, 2 gold)',
- lumberMill:'Upgrade lumber mill (4 wood, 3 gold)',
- barracks:'Upgrade barracks (8 wood, 5 gold)'
+ farm:'upgrade.farm',
+ lumberMill:'upgrade.lumberMill',
+ barracks:'upgrade.barracks'
 };
-const buildLabels=Object.fromEntries(buildButtons.map(b=>[b.dataset.build,b.textContent]));
+const buildLabels={
+ farm:'build.farm',
+ lumberMill:'build.lumberMill',
+ barracks:'build.barracks'
+};
 function blockedReason(){
- return state.status!=='playing'?'Game has ended.':state.pendingEncounter?'Resolve the encounter first.':'';
+ return state.status!=='playing'?'reason.ended':state.pendingEncounter?'reason.encounter':'';
 }
 function renderSettlement(){
  const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
  for(const type of ['food','wood','gold']){
   el(type+'-stock').textContent=state.resources[type];
-  el(type+'-flow').textContent=t('+{0} / −{1} per turn',p[type],u[type]);
+  el(type+'-flow').textContent=t('hud.flow',p[type],u[type]);
  }
  const shortage=state.status==='playing'&&state.resources.food+p.food-u.food<=0;
  el('food-card').classList.toggle('shortage',shortage);
- el('food-warning').textContent=shortage?t('Food runs out next turn'):'';
- el('turn-stock').textContent=Math.min(state.turn,30)+'/30';
- el('map-seed-display').textContent=t('Map {0}',state.seed);
- el('objective-progress').textContent=t('Explored {0}/45 · Wood {1}/20 · Gold {2}/10',state.seen.length,state.resources.wood,state.resources.gold);
- el('troops').textContent=t('Troops: {0} / {1}',s.troops,3*s.buildings.barracks);
+ el('food-warning').textContent=shortage?t('hud.shortage'):'';
+ el('turn-stock').textContent=Math.min(state.turn,TURN_LIMIT)+'/'+TURN_LIMIT;
+ el('map-seed-display').textContent=t('hud.map',state.seed);
+ el('objective-progress').textContent=t('objective.progress',state.seen.length,OBJECTIVE.explored,state.resources.wood,OBJECTIVE.wood,state.resources.gold,OBJECTIVE.gold);
+ el('objective-description').textContent=t('objective.description',OBJECTIVE.explored,OBJECTIVE.wood,OBJECTIVE.gold,TURN_LIMIT);
+ el('gather').textContent=t('orders.gather',GATHER_FOOD);
+ el('recruit').textContent=t('recruit.action',RECRUIT_COST.food,RECRUIT_COST.gold);
+ el('troops').textContent=t('settlement.troops',s.troops,TROOPS_PER_BARRACKS*s.buildings.barracks);
  for(const b of buildButtons){
   const type=b.dataset.build,level=s.buildings[type];
-  el(type+'-level').textContent=t('Level {0} / 3',level);
-  b.textContent=t(level>0?upgradeLabels[type]:buildLabels[type]);
+  el(type+'-level').textContent=t('building.level',level,MAX_BUILDING_LEVEL);
+  b.textContent=t(level>0?upgradeLabels[type]:buildLabels[type],BUILD_COSTS[type].wood,BUILD_COSTS[type].gold);
   b.disabled=buildStructure(state,type)===state;
-  el(type+'-reason').textContent=b.disabled?t(blockedReason()||(level>=3?'Maximum level.':'Not enough resources.')):'';
+  el(type+'-reason').textContent=b.disabled?t(blockedReason()||(level>=MAX_BUILDING_LEVEL?'reason.maximum':'reason.resources')):'';
  }
  el('recruit').disabled=recruitTroop(state)===state;
- el('recruit-reason').textContent=el('recruit').disabled?t(blockedReason()||(s.buildings.barracks===0?'Build barracks first.':s.troops>=3*s.buildings.barracks?'Barracks are full.':'Not enough resources.')):'';
+ el('recruit-reason').textContent=el('recruit').disabled?t(blockedReason()||(s.buildings.barracks===0?'reason.barracksFirst':s.troops>=TROOPS_PER_BARRACKS*s.buildings.barracks?'reason.barracksFull':'reason.resources')):'';
 }
 function render(){
  const seen=new Set(state.seen),size=canvas.width/state.map[0].length;
@@ -96,19 +104,19 @@ function render(){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
  }
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
- if(state.rival)el('rival-status').textContent=t('Rival claims {0}/{1}. You lose if the rival reaches {1} before you win. From turn {2}, the rival claims up to two tiles per turn and can start a new frontier if blocked. Reclaim rival tiles by entering them.',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
+ if(state.rival)el('rival-status').textContent=t('rival.status',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
  const table=el('text-map'),rows=[];
  const head=document.createElement('tr');
  for(let x=0;x<=state.map[0].length;x++){const th=document.createElement('th');th.scope='col';th.textContent=x||' ';head.append(th);}
  rows.push(head);
  for(let y=0;y<state.map.length;y++){
-  const row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=t('Row {0}',y+1);row.append(th);
+  const row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=t('map.row',y+1);row.append(th);
   for(let x=0;x<state.map[y].length;x++){
    const td=document.createElement('td'),k=x+','+y;
-   const labels=[seen.has(k)?t(state.map[y][x]):t('Unknown')];
-   if(x===state.settlement.x&&y===state.settlement.y)labels.push(t('Settlement'));
-   if(x===state.hero.x&&y===state.hero.y)labels.push(t('Hero'));
-   if(seen.has(k)&&state.rival?.includes(k))labels.push(t('Rival'));
+   const labels=[seen.has(k)?t('terrain.'+state.map[y][x]):t('map.unknown')];
+   if(x===state.settlement.x&&y===state.settlement.y)labels.push(t('settlement.title'));
+   if(x===state.hero.x&&y===state.hero.y)labels.push(t('map.hero'));
+   if(seen.has(k)&&state.rival?.includes(k))labels.push(t('map.rival'));
    td.textContent=labels.join(' · ');row.append(td);
   }
   rows.push(row);
@@ -119,51 +127,51 @@ function render(){
   drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
  }
  const h=state.hero;
- el('position').textContent=t('Hero: {0}, {1} · {2} · Actions {3} (next turn {4}) · Level {5} · XP {6}',h.x+1,h.y+1,t(state.map[h.y][h.x]),h.moves,3+h.upgrades.scout,h.level,h.experience);
+ el('position').textContent=t('hero.position',h.x+1,h.y+1,t('terrain.'+state.map[h.y][h.x]),h.moves,BASE_MOVES+h.upgrades.scout,h.level,h.experience);
  for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
  el('gather').disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
  el('end').disabled=state.status!=='playing'||!!state.pendingEncounter;
- el('upgrade-points').textContent=t('Available points: {0} · Command {1} · Scout {2}',heroUpgradePoints(state),h.upgrades.command,h.upgrades.scout);
+ el('upgrade-points').textContent=t('hero.points',heroUpgradePoints(state),h.upgrades.command,h.upgrades.scout);
  for(const b of upgradeButtons)b.disabled=chooseHeroUpgrade(state,b.dataset.upgrade)===state;
  const e=state.pendingEncounter;
  el('fight').disabled=el('retreat').disabled=!e||state.status!=='playing';
  if(e){
   const result=predictEncounter(state);
-  el('encounter').textContent=t('Enemy strength {0} · Your strength {1} · {2} predicted · Troop losses {3} · Reward {4} gold, {5} XP',e.strength,result.playerStrength,t(result.victory?'Victory':'Defeat'),result.troopLosses,e.rewardGold,e.experience);
- }else el('encounter').textContent=t('No active encounter.');
+  el('encounter').textContent=t('encounter.prediction',e.strength,result.playerStrength,t(result.victory?'encounter.victory':'encounter.defeat'),result.troopLosses,e.rewardGold,e.experience);
+ }else el('encounter').textContent=t('encounter.none');
  renderSettlement();
 }
 function showMessage(){
- const key=state.status==='victory'?'Victory! Frontier secured.':state.status==='defeat'?(state.rival?.length>=RIVAL_GOAL&&state.resources.food>0?'Defeat. The rival secured the frontier.':'Defeat. Your expedition has ended.'):message;
+ const key=state.status==='victory'?'result.victory':state.status==='defeat'?(state.rival?.length>=RIVAL_GOAL&&state.resources.food>0?'result.rival':'result.defeat'):message;
  el('message').textContent=t(key);
 }
 function apply(next,action){
  const changed=next!==state;state=next;
- message=changed?action:'Action unavailable.';showMessage();
+ message=changed?action:'message.unavailable';showMessage();
  if(changed)persistSave();
  render();
 }
-for(const b of buttons)b.addEventListener('click',()=>apply(moveHero(state,...b.dataset.move.split(',').map(Number)),'Hero moved.'));
-el('gather').addEventListener('click',()=>apply(gatherFood(state),'Food gathered.'));
-el('end').addEventListener('click',()=>apply(endTurn(state),'New turn.'));
-el('fight').addEventListener('click',()=>apply(fightEncounter(state),'Encounter won.'));
-el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'Retreated.'));
+for(const b of buttons)b.addEventListener('click',()=>apply(moveHero(state,...b.dataset.move.split(',').map(Number)),'message.moved'));
+el('gather').addEventListener('click',()=>apply(gatherFood(state),'message.gathered'));
+el('end').addEventListener('click',()=>apply(endTurn(state),'message.turn'));
+el('fight').addEventListener('click',()=>apply(fightEncounter(state),'message.fight'));
+el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'message.retreat'));
 el('save-now').addEventListener('click',()=>persistSave(true));
 el('restart').addEventListener('click',()=>{
  const input=el('scenario-seed'),seed=input.valueAsNumber;
- if(!Number.isInteger(seed)||seed<0||seed>0xffffffff){message='Enter a valid map seed.';el('message').textContent=t(message);return;}
- if(window.confirm(t('Start a new game? Current game progress will be replaced.')))apply(newGame(seed,el('scenario-mode').value==='rival'),'Scenario started.');
+ if(!Number.isInteger(seed)||seed<0||seed>MAX_SEED){message='message.invalidSeed';el('message').textContent=t(message);return;}
+ if(window.confirm(t('scenario.confirm')))apply(newGame(seed,el('scenario-mode').value==='rival'),'message.scenario');
 });
-for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'Construction complete.'));
-for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'Hero upgraded.'));
-el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'Troop recruited.'));
+for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'message.build'));
+for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'message.upgrade'));
+el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'message.recruit'));
 canvas.addEventListener('click',e=>{
  const cell=pointerCell(canvas.getBoundingClientRect(),canvas.clientLeft,canvas.clientTop,canvas.clientWidth,canvas.clientHeight,e.clientX,e.clientY,state.map[0].length,state.map.length);
- if(cell)apply(moveHero(state,cell.x-state.hero.x,cell.y-state.hero.y),'Hero moved.');
+ if(cell)apply(moveHero(state,cell.x-state.hero.x,cell.y-state.hero.y),'message.moved');
 });
 canvas.addEventListener('keydown',e=>{
  const move=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]})[e.key];
- if(move){e.preventDefault();apply(moveHero(state,...move),'Hero moved.');}
+ if(move){e.preventDefault();apply(moveHero(state,...move),'message.moved');}
 });
 el('language').addEventListener('change',()=>{
  lang=el('language').value==='ru'?'ru':'en';
