@@ -1,5 +1,36 @@
 # M4 repository qualification
 
+## Current full-tree audit — 2026-12-23
+
+**Audited source revision:** GitHub `main` at `dcf7ed082e5345a8ff4f0bbdd55899208011122d6b6341599c0b47e670ee69ba` (52 tracked files). The review covered every tracked workflow, document, license, manifest/lock, script, browser/runtime module, game module and test. Two non-overlapping Worker lanes reviewed runtime/data integrity and pipeline/supply chain; Reviewer independently verified the consequential gameplay/data-integrity finding. Historical evidence below remains useful for earlier revisions but is superseded where its release status conflicts with this section.
+
+### Findings and disposition
+
+| Finding | Evidence | Audit-PR disposition |
+| --- | --- | --- |
+| Random-map seed could make the exploration objective impossible. | Seed `905822282` produces only 5 four-way reachable land tiles. Their 3×3 reveal neighborhoods cover at most 21 of the required 45 cells. Reproduced from `src/map.mjs` on the audited revision; movement cannot leave that component in either mode. | Randomly created games now reject maps whose reachable land cannot reveal 45 cells. This check is UI-only; deterministic `newGame(seed, rival)` and deterministic map generation are unchanged, and restored v1–v3 saves are not filtered. This is a geometric reachability condition, not a guarantee of victory under every strategy. Regression coverage uses the reported seed and controlled browser entropy. |
+| Manual Pages deployment did not run browser qualification before packaging. | The audited `pages.yml` ran unit tests then packaged/deployed; browser qualification existed only in CI. | The Pages build now runs the same packaged-site browser qualification after Node tests and before artifact packaging/deployment. |
+| OpenCode dispatch task was stale and always invoked the model when owner-dispatched. | `tasks/current.md` still requested generating the already-integrated Canvas artwork; `opencode-agent.yml` only checked that the file existed. | The task is marked inactive and the workflow fails before OIDC/model use unless the first line is exactly `Status: active`. |
+| Smoke success aggregation allowed a latent partial pass if the model list expanded. | The audited smoke job required only `passed > 0`, although it also counted failures. | The current single approved-model smoke requires exactly one pass and zero failures. |
+| Release documentation overstated audit/acceptance currency. | The prior complete-tree note targeted `6a7828d…` (36 files); `ROADMAP.md` did not distinguish desktop evidence predating PR #39; `GAME_DESIGN.md` still described localization as planned. | This section records the 52-file audit target and known findings; roadmap/design wording now distinguishes prior desktop acceptance from current-build owner acceptance. |
+
+No additional actionable security or save-codec defect was confirmed in the independent runtime/reviewer checks. AGPL-3.0-only is present; its text is byte-identical to the system AGPL-3.0 reference. Existing save validation, deterministic APIs, localization and original Canvas assets remain unchanged by the map fix.
+
+### Verification boundaries and remaining release gates
+
+- Audited-base PR #39 CI `51291723413`, exact-main CI `51291909673`, and Pages run `51291985971` were successful. The Pages run predates the new browser pre-deploy step; the audit PR's exact-head required CI must qualify the changed workflow and browser test before integration.
+- Local current-tree tests excluding only `test/opencode-quota.test.mjs`: 77/77 pass. The full local run cannot pass that test because `jq` is absent; the documented GitHub Node 24 runner provides `jq`, and exact-head GitHub CI is the authority for that gate. No infrastructure or test workaround was installed.
+- Browser qualification was not run locally because Chrome/Chromium is absent. It must pass in exact-head GitHub CI. Browser viewport/accessibility-tree checks do not constitute physical mobile or real screen-reader acceptance.
+- The pre-existing quota guard rejects usage at/above 50%, but it is not an account-level hard spend cap and cannot account for other clients or concurrent usage. No repository OpenCode-agent, inference-smoke, or Pages workflow was dispatched for this audit; no provider billing settings were changed. Worker sessions used the configured OpenCode Go OAuth subscription and Reviewer used the dedicated Reviewer model. Provider-side billing/overage status was not independently inspected.
+- LocalStorage saves remain user-editable and are not tamper-proof; concurrent tabs are checked but browser writes are not atomic. The pinned OpenCode packages are integrity-locked and installed with scripts disabled, but are not vendored or fully source-audited; `jq` remains a required system tool.
+- Current-build desktop owner playtest, physical smartphone acceptance, actual screen-reader acceptance, and explicit final release acceptance remain pending. Do not publish 1.0.0 until the exact release revision is green and all mandatory owner/physical gates are recorded. No release is authorized by this audit.
+
+This audit PR must retain protected integration, a signed commit, and green required checks on its exact head. Update persistent checkpoint issue #2 after integration with the final main SHA and check evidence.
+
+---
+
+## Historical audit baseline and findings
+
 Reviewed the complete tracked tree at main 6a7828dc221fc6e09fefd9b42f15d7c5b27837cf9e5803757d911f86e1d0dd10 (36 files), plus subsequent remediation changes. Scope is the current repository snapshot, not historical commits, the operating system, GitHub service internals or upstream dependencies' source.
 
 ## Evidence and findings
@@ -18,7 +49,7 @@ Reviewed the complete tracked tree at main 6a7828dc221fc6e09fefd9b42f15d7c5b2783
 
 Pages run 51082989536 published exact reviewed main. Live desktop browser restored previous seed 7 Rival save (turn 2, food 13, wood 0, gold 1, farm 2, hero 5,6), rendered new map/legend in Russian, advanced to turn 3 (food 16, wood 2, gold 2, rival 2/24), and restored it again after reload. PR #29 head ad651f7c9d61486ced3ba7a351b655869bdd18a48638b296c04d729774133265 passed CI 51083607328 before merge.
 
-## Release gate
+## Historical release gate
 
 Do not publish 1.0.0 until exact final main is green, Pages is verified, protected integration and supply-chain requirements are resolved or explicitly accepted by the owner, and current gameplay and accessibility acceptance is recorded. No paid overage. No automatic release.
 

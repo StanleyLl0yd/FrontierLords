@@ -6,6 +6,7 @@ import {createSaveSlot} from './save-slot.mjs';
 import {translate} from './i18n.mjs';
 import {pointerCell} from './map-input.mjs';
 import {drawTerrain,drawMarker} from './map-art.mjs';
+import {isPlayableMap} from './src/map.mjs';
 const el=id=>document.getElementById(id);
 if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
  const notice=el('message');
@@ -36,7 +37,13 @@ const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
 const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,decode:decodeSave,
  confirmReplace:()=>window.confirm(t('save.confirm'))});
 const restored=slot.restore();
-const randomGame=(rival=false)=>newGame(crypto.getRandomValues(new Uint32Array(1))[0],rival);
+function randomGame(rival=false){
+ for(let attempt=0;attempt<256;attempt+=1){
+  const state=newGame(crypto.getRandomValues(new Uint32Array(1))[0],rival);
+  if(isPlayableMap(state.map))return state;
+ }
+ throw new Error('unable to generate a playable random map');
+}
 let state=restored.state??randomGame();
 el('scenario-mode').value=state.rival?'rival':'classic';
 const saveMessages={

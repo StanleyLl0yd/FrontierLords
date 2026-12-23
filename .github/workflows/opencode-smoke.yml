@@ -104,4 +104,5 @@ jobs:
           echo "Passed: $passed"
           echo "Failed: $failed"
 
-          test "$passed" -gt 0
+          test "$passed" -eq 1
+          test "$failed" -eq 0

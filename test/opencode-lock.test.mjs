@@ -29,3 +29,15 @@ test('both delegated workflows use locked installation and only the approved mod
   assert.match(workflow,/"model":"opencode-go\/deepseek-v4\.1-flash","small_model":"opencode-go\/deepseek-v4\.1-flash"/);
  }
 });
+test('OpenCode agent dispatch requires an active task before OIDC or inference',()=>{
+ const task=read('tasks/current.md'),workflow=read('.github/workflows/opencode-agent.yml');
+ assert.match(task,/^Status: (?:active|inactive)$/m);
+ const taskGate=workflow.indexOf('task_status" != "Status: active"');
+ const oidc=workflow.indexOf('oidc=$(curl');
+ assert.ok(taskGate>=0&&oidc>taskGate);
+});
+test('OpenCode smoke fails if the sole authorized model fails',()=>{
+ const workflow=read('.github/workflows/opencode-smoke.yml');
+ assert.match(workflow,/test "\$passed" -eq 1/);
+ assert.match(workflow,/test "\$failed" -eq 0/);
+});

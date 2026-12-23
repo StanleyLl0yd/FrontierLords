@@ -1,6 +1,6 @@
 const MIN_DIMENSION = 3;
 const MAX_DIMENSION = 64;
-import {MAX_SEED} from './rules.mjs';
+import {MAX_SEED,OBJECTIVE} from './rules.mjs';
 
 function validateDimension(value, name) {
   if (
@@ -69,4 +69,43 @@ export function createMap(width, height, seed) {
   }
 
   return map;
+}
+
+export function maxRevealedTiles(map) {
+  const width = map[0].length;
+  const height = map.length;
+  const startX = Math.floor(width / 2);
+  const startY = Math.floor(height / 2);
+  const reached = new Set([startX + ',' + startY]);
+  const queue = [[startX, startY]];
+  for (let index = 0; index < queue.length; index += 1) {
+    const [x, y] = queue[index];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const key = nx + ',' + ny;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+      if (reached.has(key) || map[ny][nx] === 'water') continue;
+      reached.add(key);
+      queue.push([nx, ny]);
+    }
+  }
+  const revealed = new Set();
+  for (const key of reached) {
+    const [x, y] = key.split(',').map(Number);
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+          revealed.add(nx + ',' + ny);
+        }
+      }
+    }
+  }
+  return revealed.size;
+}
+
+export function isPlayableMap(map) {
+  return maxRevealedTiles(map) >= OBJECTIVE.explored;
 }
