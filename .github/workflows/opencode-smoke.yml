@@ -7,6 +7,10 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: opencode-go
+  cancel-in-progress: false
+
 jobs:
   smoke:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
@@ -58,7 +62,7 @@ jobs:
           export OPENCODE_GO_API_KEY="$token"
 
           echo "Checking Go entitlement"
-          curl --fail-with-body --silent --show-error --max-time 30 https://opencode.ai/inference/go/v1/usage -H "Authorization: Bearer $token" | jq -e '.usage | objects'
+          curl --fail --silent --show-error --max-time 30 https://opencode.ai/inference/go/v1/usage -H "Authorization: Bearer $token" | bash "$RUNNER_TEMP/frontierlords/scripts/check-opencode-quota.sh"
           echo "Checking authorized Go model catalog"
           curl --fail-with-body --silent --show-error --max-time 30 https://opencode.ai/inference/go/v1/models -H "Authorization: Bearer $token" | jq -e '[.data[].id] | index("deepseek-v4.1-flash") != null'
           unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL CLIENT_ID oidc token
