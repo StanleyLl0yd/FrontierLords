@@ -19,11 +19,11 @@ test('resource HUD remains separate from settlement orders and objective',()=>{
  assert.ok(!app.includes("el('stats').textContent"));
 });
 test('recruitment belongs to barracks and has visible disabled explanations',()=>{
- const barracks=html.match(/<section class="building"><h3>Barracks<\/h3>[\s\S]*?<\/section>/)[0];
+ const barracks=html.match(/<section class="building"><h3 data-text="building.barracks">Barracks<\/h3>[\s\S]*?<\/section>/)[0];
  for(const id of ['barracks-level','troops','recruit','recruit-reason'])assert.ok(barracks.includes('id="'+id+'"'));
  for(const type of ['farm','lumberMill','barracks','recruit'])assert.ok(html.includes('aria-describedby="'+type+'-reason"'));
- for(const label of ['Food','Wood','Gold','Turn','Farm','Lumber mill','Barracks','Not enough resources.','Barracks are full.','Food runs out next turn','Upgrade farm (5 wood, 2 gold)']){
-  assert.notEqual(translate('ru',label),label);
+ for(const label of ['hud.food','hud.wood','hud.gold','hud.turn','building.farm','building.lumberMill','building.barracks','reason.resources','reason.barracksFull','hud.shortage','upgrade.farm']){
+  assert.notEqual(translate('ru',label),translate('en',label));
  }
- assert.equal(translate('ru','+{0} / −{1} per turn',3,4),'+3 / −4 за ход');
+ assert.equal(translate('ru','hud.flow',3,4),'+3 / −4 за ход');
 });

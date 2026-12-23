@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('HTML, app, and changed module graph use one cache revision',()=>{
- const html=read('public/index.html'),app=read('public/app.mjs'),save=read('src/save.mjs');
- const revision=html.match(/src="app\.mjs\?v=(\d+)"/)?.[1];
- assert.ok(revision);
- assert.ok(html.includes('style.css?v='+revision));
- for(const name of ['src/game.mjs','src/save.mjs','i18n.mjs','map-art.mjs','map-input.mjs','save-slot.mjs'])assert.ok(app.includes("'./"+name+'?v='+revision+"'"));
- assert.ok(save.includes("'./game.mjs?v="+revision+"'"));
+test('source imports are canonical; cache revision is assigned only in Pages staging',()=>{
+ for(const dir of ['src','public'])for(const name of readdirSync(new URL('../'+dir+'/',import.meta.url))){
+  if(name.endsWith('.mjs')||name.endsWith('.html'))assert.doesNotMatch(read(dir+'/'+name),/\.(?:mjs|css)\?v=/);
+ }
+ assert.match(read('scripts/package-pages.sh'),/version-assets\.mjs/);
 });

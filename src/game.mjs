@@ -4,7 +4,8 @@ import { encounterAt, resolveCombat } from './combat.mjs';
 
 import { createSettlement, build, recruit, settlementProduction, settlementUpkeep } from './settlement.mjs';
 
-const TURN_LIMIT = 30;
+import {MAP_SIZE,CENTER,TURN_LIMIT,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,meetsObjective,levelForExperience} from './rules.mjs';
+export {RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './rules.mjs';
 const key = (x,y) => x + ',' + y;
 const inside = (map,x,y) => y >= 0 && y < map.length && x >= 0 && x < map[0].length;
 function reveal(map, seen, x, y) {
@@ -18,12 +19,10 @@ function heroUpgrades(state) {
   // Older states default to zero ranks.
   return {command:0,scout:0,...state.hero.upgrades};
 }
-export const RIVAL_GOAL = 24;
-export const RIVAL_ACCELERATION_TURN = 8;
 export function newGame(seed=42, rival=false) {
-  const map=createMap(11,11,seed);
-  const x=5,y=5;
-  return {seed,map,turn:1,hero:{x,y,moves:3,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
+  const map=createMap(MAP_SIZE,MAP_SIZE,seed);
+  const x=CENTER,y=CENTER;
+  return {seed,map,turn:1,hero:{x,y,moves:BASE_MOVES,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
     pendingEncounter:null,resolvedEncounters:[],status:'playing',...(rival?{rival:[]}: {})};
 }
@@ -52,14 +51,14 @@ function expandRival(state) {
     if(terrain==='water'||seen.has(k)||claimed.has(k))continue;
     const adjacent=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>claimed.has(key(x+dx,y+dy)));
     if(claimed.size?!adjacent:Math.min(x,y,state.map.length-1-y,state.map[0].length-1-x)>0)continue;
-    candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-5)-Math.abs(y-5)});
+    candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-CENTER)-Math.abs(y-CENTER)});
   }
   candidates.sort((a,b)=>b.score-a.score);
   if(!candidates.length&&claimed.size){
     for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
       const k=key(x,y),terrain=state.map[y][x];
       if(terrain==='water'||seen.has(k)||claimed.has(k)||Math.min(x,y,state.map.length-1-y,state.map[0].length-1-x)>0)continue;
-      candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-5)-Math.abs(y-5)});
+      candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-CENTER)-Math.abs(y-CENTER)});
     }
     candidates.sort((a,b)=>b.score-a.score);
   }
@@ -88,12 +87,12 @@ export function chooseHeroUpgrade(state,type) {
 export function endTurn(state) {
   if (state.status!=='playing' || state.pendingEncounter) return state;
   const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
-  const won=state.seen.length>=45 && resources.wood>=20 && resources.gold>=10;
+  const won=meetsObjective(state.seen.length,resources);
   let rival=state.rival && expandRival(state);
   if(rival&&state.turn>=RIVAL_ACCELERATION_TURN&&rival.length<RIVAL_GOAL)rival=expandRival({...state,rival});
   const status=resources.food===0?'defeat':won?'victory':state.turn>=TURN_LIMIT||rival?.length>=RIVAL_GOAL?'defeat':'playing';
   // Scout actions are granted only on the turn reset.
-  const moves=3+heroUpgrades(state).scout;
+  const moves=BASE_MOVES+heroUpgrades(state).scout;
   return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves},...(rival?{rival}: {})};
 }
 export function gatherFood(state) {
@@ -101,7 +100,7 @@ export function gatherFood(state) {
   const {x,y}=state.hero;
   if(!['forest','plains'].includes(state.map[y][x])) return state;
   return {...state,hero:{...state.hero,moves:state.hero.moves-1},
-    resources:{...state.resources,food:state.resources.food+3}};
+    resources:{...state.resources,food:state.resources.food+GATHER_FOOD}};
 }
 export function predictEncounter(state) {
   if (!state.pendingEncounter) return null;
@@ -121,7 +120,7 @@ export function fightEncounter(state) {
   if (!outcome.victory) return {...state,settlement,pendingEncounter:null,status:'defeat'};
   const experience=state.hero.experience+pending.experience;
   return reclaim({...state,settlement,resources:{...state.resources,gold:state.resources.gold+pending.rewardGold},
-    hero:{...state.hero,experience,level:Math.min(5,1+Math.floor(experience/5))},
+    hero:{...state.hero,experience,level:levelForExperience(experience)},
     pendingEncounter:null,resolvedEncounters:[...state.resolvedEncounters,coordinate]});
 }
 export function retreatEncounter(state) {

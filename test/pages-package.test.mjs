@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const files=['app.mjs','i18n.mjs','index.html','map-art.mjs','map-input.mjs','save-slot.mjs','style.css',
- 'src/combat.mjs','src/economy.mjs','src/game.mjs','src/map.mjs','src/save.mjs','src/settlement.mjs'];
+ 'src/combat.mjs','src/economy.mjs','src/game.mjs','src/map.mjs','src/save.mjs','src/settlement.mjs','src/rules.mjs'];
 test('Pages package is deterministic, complete and contains only allowed regular files',()=>{
  const dir=mkdtempSync(join(tmpdir(),'pages-test-'));
  try{
@@ -17,9 +17,16 @@ test('Pages package is deterministic, complete and contains only allowed regular
   assert.deepEqual(readFileSync(a),readFileSync(b));
   const names=execFileSync('tar',['-tf',a],{encoding:'utf8'}).trim().split('\n').filter(n=>!n.endsWith('/')).map(n=>n.slice(2)).sort();
   assert.deepEqual(names,[...files].sort());
+  const index=execFileSync('tar',['-xOf',a,'./index.html'],{encoding:'utf8'});
+  const revision=index.match(/app\.mjs\?v=([a-f0-9]{64})/)?.[1];
+  assert.ok(revision);
+  assert.ok(index.includes('style.css?v='+revision));
   for(const name of files){
    const src=name.startsWith('src/')?name:'public/'+name;
-   assert.deepEqual(execFileSync('tar',['-xOf',a,'./'+name]),readFileSync(join(root,src)));
+   const actual=execFileSync('tar',['-xOf',a,'./'+name],{encoding:'utf8'});
+   const original=readFileSync(join(root,src),'utf8');
+   assert.equal(actual.replaceAll('?v='+revision,''),original);
+   if(name.endsWith('.mjs'))for(const m of actual.matchAll(/\bfrom\s+['"](\.\/[^'"]+)['"]/g))assert.ok(m[1].endsWith('?v='+revision));
   }
   const types=execFileSync('tar',['-tvf',a],{encoding:'utf8'}).trim().split('\n').map(l=>l[0]);
   assert.ok(types.every(t=>t==='-'||t==='d'));
@@ -33,6 +40,10 @@ test('Pages package rejects symlink inputs and excludes unrelated files',()=>{
   writeFileSync(join(dir,'public','private.txt'),'fixture');
   execFileSync('bash',[script,out]);
   assert.doesNotMatch(execFileSync('tar',['-tf',out],{encoding:'utf8'}),/private\.txt/);
+  const prior=execFileSync('tar',['-xOf',out,'./index.html'],{encoding:'utf8'});
+  writeFileSync(join(dir,'src','rules.mjs'),readFileSync(join(dir,'src','rules.mjs'),'utf8')+'\n');
+  execFileSync('bash',[script,out]);
+  assert.notEqual(execFileSync('tar',['-xOf',out,'./index.html'],{encoding:'utf8'}),prior);
   rmSync(join(dir,'public','index.html'));
   symlinkSync(join(dir,'public','private.txt'),join(dir,'public','index.html'));
   assert.notEqual(spawnSync('bash',[script,out]).status,0);
