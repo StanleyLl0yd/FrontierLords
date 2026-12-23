@@ -7,7 +7,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const files=['app.mjs','i18n.mjs','index.html','map-art.mjs','map-input.mjs','save-slot.mjs','style.css',
+const files=['LICENSE','app.mjs','i18n.mjs','index.html','map-art.mjs','map-input.mjs','save-slot.mjs','style.css',
  'src/combat.mjs','src/economy.mjs','src/game.mjs','src/map.mjs','src/save.mjs','src/settlement.mjs','src/rules.mjs'];
 test('Pages package is deterministic, complete and contains only allowed regular files',()=>{
  const dir=mkdtempSync(join(tmpdir(),'pages-test-'));
@@ -22,7 +22,7 @@ test('Pages package is deterministic, complete and contains only allowed regular
   assert.ok(revision);
   assert.ok(index.includes('style.css?v='+revision));
   for(const name of files){
-   const src=name.startsWith('src/')?name:'public/'+name;
+   const src=name==='LICENSE'||name.startsWith('src/')?name:'public/'+name;
    const actual=execFileSync('tar',['-xOf',a,'./'+name],{encoding:'utf8'});
    const original=readFileSync(join(root,src),'utf8');
    assert.equal(actual.replaceAll('?v='+revision,''),original);
@@ -36,6 +36,7 @@ test('Pages package rejects symlink inputs and excludes unrelated files',()=>{
  const dir=mkdtempSync(join(tmpdir(),'pages-input-'));
  try{
   for(const sub of ['public','src','scripts'])cpSync(join(root,sub),join(dir,sub),{recursive:true});
+  cpSync(join(root,'LICENSE'),join(dir,'LICENSE'));
   const script=join(dir,'scripts/package-pages.sh'),out=join(dir,'out.tar');
   writeFileSync(join(dir,'public','private.txt'),'fixture');
   execFileSync('bash',[script,out]);
@@ -44,6 +45,11 @@ test('Pages package rejects symlink inputs and excludes unrelated files',()=>{
   writeFileSync(join(dir,'src','rules.mjs'),readFileSync(join(dir,'src','rules.mjs'),'utf8')+'\n');
   execFileSync('bash',[script,out]);
   assert.notEqual(execFileSync('tar',['-xOf',out,'./index.html'],{encoding:'utf8'}),prior);
+  rmSync(join(dir,'LICENSE'));
+  symlinkSync(join(dir,'public','private.txt'),join(dir,'LICENSE'));
+  assert.notEqual(spawnSync('bash',[script,out]).status,0);
+  rmSync(join(dir,'LICENSE'));
+  cpSync(join(root,'LICENSE'),join(dir,'LICENSE'));
   rmSync(join(dir,'public','index.html'));
   symlinkSync(join(dir,'public','private.txt'),join(dir,'public','index.html'));
   assert.notEqual(spawnSync('bash',[script,out]).status,0);
