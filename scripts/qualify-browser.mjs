@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const tmp=mkdtempSync(join(tmpdir(),'frontier-browser-'));
 const site=join(tmp,'site'),profile=join(tmp,'profile'),archive=join(tmp,'artifact.tar');
-let server,chrome,ws;
+let server,chrome,chromeClose,chromeDetached=false,ws;
 const pending=new Map();
 let serial=0;
 async function eventually(fn,attempts=100,label='browser state'){
@@ -54,7 +54,9 @@ try{
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+'/';
- chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ chromeDetached=process.platform!=='win32';
+ chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe'],detached:chromeDetached});
+ chromeClose=new Promise(resolve=>chrome.once('close',resolve));
  let chromeLog='';chrome.stderr.on('data',data=>{chromeLog=(chromeLog+data).slice(-4096);});
  chrome.on('error',e=>console.error(e.message));
  const port=await eventually(()=>readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0],400,'Chrome DevTools port').catch(e=>{console.error(chromeLog);throw e;});
@@ -141,7 +143,18 @@ try{
  }
 }finally{
  ws?.close();
- if(chrome){chrome.kill();await Promise.race([new Promise(r=>chrome.once('exit',r)),delay(2000)]);}
+ if(chrome){
+  const stopChrome=signal=>{
+   try{
+    if(chromeDetached&&chrome.pid)process.kill(-chrome.pid,signal);
+    else if(chrome.exitCode===null&&chrome.signalCode===null)chrome.kill(signal);
+   }catch{}
+  };
+  stopChrome('SIGTERM');
+  await Promise.race([chromeClose??Promise.resolve(),delay(2000)]);
+  stopChrome('SIGKILL');
+  await Promise.race([chromeClose??Promise.resolve(),delay(2000)]);
+ }
  server?.close();
- rmSync(tmp,{recursive:true,force:true});
+ rmSync(tmp,{recursive:true,force:true,maxRetries:10,retryDelay:100});
 }
