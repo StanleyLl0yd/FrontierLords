@@ -95,7 +95,9 @@ try{
  }
  for(const failure of ['null','throw']){
   const script=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:failure==='null'?'HTMLCanvasElement.prototype.getContext=()=>null':'HTMLCanvasElement.prototype.getContext=()=>{throw Error("disabled")}'}); 
-  await viewport(390,844,true);await navigate(url);
+  await viewport(390,844,true);
+  await cdp('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'local_storage'});
+  await navigate(url);
   const result=await evaluate("({hidden:document.querySelector('#map').hidden,fallback:!document.querySelector('#map-fallback').hidden,open:document.querySelector('#map-details').open})");
   assert.deepEqual(result,{hidden:true,fallback:true,open:true});
   const ax=await cdp('Accessibility.getFullAXTree');
