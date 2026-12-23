@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {mkdtempSync,mkdirSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const tmp=mkdtempSync(join(tmpdir(),'frontier-browser-'));
+const site=join(tmp,'site'),profile=join(tmp,'profile'),archive=join(tmp,'artifact.tar');
+let server,chrome,ws;
+const pending=new Map();
+let serial=0;
+async function eventually(fn){
+ for(let i=0;i<100;i++){try{const result=await fn();if(result)return result;}catch{}await delay(100);}
+ throw Error('Timed out waiting for browser state');
+}
+async function cdp(method,params={}){
+ const id=++serial;
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method));},10000);
+  pending.set(id,message=>{clearTimeout(timer);message.error?reject(Error(JSON.stringify(message.error))):resolve(message.result);});
+  ws.send(JSON.stringify({id,method,params}));
+ });
+}
+async function evaluate(expression){
+ const reply=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+ if(reply.exceptionDetails)throw Error(JSON.stringify(reply.exceptionDetails));
+ return reply.result.value;
+}
+async function navigate(url){
+ await cdp('Page.navigate',{url});
+ await eventually(()=>evaluate("document.querySelector('#position')?.textContent?.includes('Level') || document.querySelector('#position')?.textContent?.includes('Уровень')"));
+}
+async function viewport(width,height,mobile){
+ await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+ await cdp('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:1});
+}
+async function touch(x,y){
+ await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+}
+try{
+ mkdirSync(site);
+ execFileSync('bash',[join(root,'scripts/package-pages.sh'),archive]);
+ execFileSync('tar',['-xf',archive,'-C',site]);
+ server=createServer((req,res)=>{
+  const file=resolve(site,'.'+new URL(req.url,'http://localhost').pathname.replace(/^\/$/,'/index.html'));
+  if(!file.startsWith(site+'/')){res.writeHead(404).end();return;}
+  try{const data=readFileSync(file);res.setHeader('content-type',file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');res.end(data);}
+  catch{res.writeHead(404).end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ chrome.on('error',e=>console.error(e.message));
+ const port=await eventually(()=>readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);
+ const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+ await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true});});
+ ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const f=pending.get(m.id);pending.delete(m.id);f(m);}});
+ await cdp('Page.enable');
+ for(const [width,height,mobile] of [[320,568,true],[390,844,true],[844,390,true],[768,1024,true],[1280,720,false]]){
+  await viewport(width,height,mobile);
+  await cdp('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'local_storage'});
+  await navigate(url);
+  await evaluate("document.querySelector('#language').value='ru';document.querySelector('#language').dispatchEvent(new Event('change'));true");
+  const layout=await evaluate("({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,lang:document.documentElement.lang})");
+  assert.equal(layout.lang,'ru');assert.equal(layout.width,width);assert.equal(layout.scroll,width);
+  const old=await evaluate("document.querySelector('#position').textContent");
+  if(mobile){
+   const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/11,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/11}})()`);
+   // A short landscape viewport may clip the target tile; use its corresponding direction button.
+   if(point.y>=0&&point.y<height&&point.x>=0&&point.x<width)await touch(point.x,point.y);
+   else{
+    const b=await evaluate("(()=>{const e=document.querySelector('[data-move]:enabled');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+    await touch(b.x,b.y);
+   }
+  }else{
+   await evaluate("document.querySelector('#map').focus();true");
+   const dir=await evaluate("document.querySelector('[data-move]:enabled').dataset.move");
+   const key={'0,-1':'ArrowUp','0,1':'ArrowDown','-1,0':'ArrowLeft','1,0':'ArrowRight'}[dir];
+   await cdp('Input.dispatchKeyEvent',{type:'keyDown',key});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key});
+  }
+  const changed=await eventually(async()=>{const p=await evaluate("document.querySelector('#position').textContent");return p!==old&&p;});
+  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('восстановлено')"));
+  assert.equal(await evaluate("document.querySelector('#position').textContent"),changed);
+  await evaluate("document.querySelector('#map-details').open=true;true");
+  assert.equal(await evaluate("document.documentElement.scrollWidth"),width);
+  const ax=await cdp('Accessibility.getFullAXTree');
+  for(const role of ['table','columnheader','rowheader'])assert.ok(ax.nodes.some(n=>n.role?.value===role&&!n.ignored),role);
+  console.log(`PASS ${width}x${height} ${mobile?'touch':'keyboard'} RU save and accessible text map`);
+ }
+ for(const failure of ['null','throw']){
+  const script=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:failure==='null'?'HTMLCanvasElement.prototype.getContext=()=>null':'HTMLCanvasElement.prototype.getContext=()=>{throw Error("disabled")}'}); 
+  await viewport(390,844,true);await navigate(url);
+  const result=await evaluate("({hidden:document.querySelector('#map').hidden,fallback:!document.querySelector('#map-fallback').hidden,open:document.querySelector('#map-details').open})");
+  assert.deepEqual(result,{hidden:true,fallback:true,open:true});
+  const old=await evaluate("document.querySelector('#position').textContent");
+  const b=await evaluate("(()=>{const e=document.querySelector('[data-move]:enabled');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+  await touch(b.x,b.y);await eventually(async()=>await evaluate("document.querySelector('#position').textContent")!==old);
+  await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier});
+  console.log('PASS Canvas '+failure+' fallback and touch movement');
+ }
+}finally{
+ ws?.close();
+ if(chrome){chrome.kill();await Promise.race([new Promise(r=>chrome.once('exit',r)),delay(2000)]);}
+ server?.close();
+ rmSync(tmp,{recursive:true,force:true});
+}
