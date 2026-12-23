@@ -1,8 +1,8 @@
 # Roadmap
-- M0: secure agent pipeline and deterministic CI operational; delegated generation verified. Direct action references pinned; active default-branch ruleset requires PR and current green CI, blocks force-push/deletion, no bypass. Transitive supply-chain limitations documented in AUDIT.md.
+- M0: secure agent pipeline and deterministic CI operational; delegated generation verified. Direct action references pinned; active default-branch ruleset requires PR and current green CI, blocks force-push/deletion, no bypass. Pages packaging no longer uses a mutable nested action; replacement deployment and the OpenCode CLI transitive supply-chain limitation remain tracked in AUDIT.md.
 - M1: playable vertical slice completed; published scenario accepted by owner.
 - M2: buildings, recruitment, encounters, combat and upgrade choices integrated and published; owner reported gameplay. Balance remains provisional.
 - M3: versioned local saves, scenario variety, rival AI, accessibility and localization implemented; owner won both modes. Full accessibility qualification remains before release.
-- M4 (active): resource HUD, grouped settlement controls, original visual polish, rival balance and full current-tree audit implemented. Final physical gameplay and accessibility acceptance, remaining supply-chain qualification and 1.0.0 pending.
+- M4 (active): resource HUD, grouped settlement controls, original visual polish, rival balance and full current-tree audit implemented. Owner desktop gameplay accepted both modes. Physical mobile and screen-reader accessibility acceptance, remaining supply-chain qualification and 1.0.0 pending.
 
 No paid overage. No automatic release before acceptance. Persistent checkpoint: issue #2.
