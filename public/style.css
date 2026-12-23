@@ -29,3 +29,5 @@ details{overflow-x:auto;margin-top:12px}summary{cursor:pointer;padding:12px 0}
 html{scroll-padding-top:10rem}
 @media(max-width:480px){html{scroll-padding-top:15rem}}
 @media(max-height:500px){#stats{position:static}html{scroll-padding-top:0}}
+
+footer{margin-top:20px;color:#bfc8b8;font-size:.875rem}footer a{color:#e4c88c}footer a:focus-visible{outline:3px solid #e4c88c;outline-offset:3px}

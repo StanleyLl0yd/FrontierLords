@@ -16,3 +16,7 @@ Classic keeps the original rules and v1 save format. Rival Frontier adds a deter
 Run `node --test` with Node.js 24, Bash, jq and GNU tar. `node scripts/qualify-browser.mjs` also requires installed Google Chrome (or `CHROME_BIN` pointing to Chromium). Browser qualification runs on an isolated local copy of the exact Pages archive and does not replace physical device or assistive technology testing.
 
 The game is served from the Pages archive, not directly from the source public directory. For local use, run `bash scripts/package-pages.sh /tmp/frontier-pages.tar`, extract the archive to a new directory and serve that directory over HTTP. Cache revisions are generated during packaging. The scenario profile in `src/rules.mjs` is fixed for save versions 1–3; future rule changes require explicit compatibility qualification.
+
+### License
+
+FrontierLords is free software licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (SPDX: `AGPL-3.0-only`). You may use, study, modify and share it, including commercially, subject to the license. Modified versions offered over a network must offer their corresponding source to users as required by section 13. Third-party tooling remains subject to its own licenses. The game is provided without warranty.

@@ -10,6 +10,8 @@ for dir in public src; do
   test -d "$root/$dir" && test ! -L "$root/$dir" || exit 1
 done
 mkdir "$stage/src"
+test -f "$root/LICENSE" && test ! -L "$root/LICENSE" || exit 1
+cp -- "$root/LICENSE" "$stage/LICENSE"
 for file in index.html style.css app.mjs i18n.mjs map-art.mjs map-input.mjs save-slot.mjs; do
   source="$root/public/$file"
   test -f "$source" && test ! -L "$source" || exit 1
