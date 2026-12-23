@@ -1,4 +1,4 @@
-import {TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,MAX_SEED} from './src/rules.mjs';
+import {TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST} from './src/rules.mjs';
 import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
@@ -7,7 +7,7 @@ import {translate} from './i18n.mjs';
 import {pointerCell} from './map-input.mjs';
 import {drawTerrain,drawMarker} from './map-art.mjs';
 const el=id=>document.getElementById(id);
-if(!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
+if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -36,8 +36,8 @@ const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
 const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,decode:decodeSave,
  confirmReplace:()=>window.confirm(t('save.confirm'))});
 const restored=slot.restore();
-let state=restored.state??newGame();
-el('scenario-seed').value=String(state.seed);
+const randomGame=(rival=false)=>newGame(crypto.getRandomValues(new Uint32Array(1))[0],rival);
+let state=restored.state??randomGame();
 el('scenario-mode').value=state.rival?'rival':'classic';
 const saveMessages={
  empty:'save.empty',
@@ -158,9 +158,7 @@ el('fight').addEventListener('click',()=>apply(fightEncounter(state),'message.fi
 el('retreat').addEventListener('click',()=>apply(retreatEncounter(state),'message.retreat'));
 el('save-now').addEventListener('click',()=>persistSave(true));
 el('restart').addEventListener('click',()=>{
- const input=el('scenario-seed'),seed=input.valueAsNumber;
- if(!Number.isInteger(seed)||seed<0||seed>MAX_SEED){message='message.invalidSeed';el('message').textContent=t(message);return;}
- if(window.confirm(t('scenario.confirm')))apply(newGame(seed,el('scenario-mode').value==='rival'),'message.scenario');
+ if(window.confirm(t('scenario.confirm')))apply(randomGame(el('scenario-mode').value==='rival'),'message.scenario');
 });
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'message.build'));
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'message.upgrade'));
@@ -179,3 +177,4 @@ el('language').addEventListener('change',()=>{
  localize();showSave();showMessage();render();
 });
 localize();showSave();showMessage();render();
+if(restored.status==='empty')persistSave();
