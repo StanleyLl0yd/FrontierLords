@@ -41,3 +41,18 @@ test('OpenCode smoke fails if the sole authorized model fails',()=>{
  assert.match(workflow,/test "\$passed" -eq 1/);
  assert.match(workflow,/test "\$failed" -eq 0/);
 });
+test('required CI qualifies the exact PR head and merge result',()=>{
+ const workflow=read('.github/workflows/ci.yml');
+ const head=workflow.indexOf('name: Qualify exact pull-request head');
+ const expected=workflow.indexOf('EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}',head);
+ const fetchHead=workflow.indexOf('git fetch origin "refs/pull/$PR_NUMBER/head"',head);
+ const verifyFetched=workflow.indexOf('git rev-parse FETCH_HEAD',head);
+ const headCheckout=workflow.indexOf('checkout --detach "$EXPECTED_HEAD"',head);
+ const headUnit=workflow.indexOf('node --test',head);
+ const headBrowser=workflow.indexOf('node scripts/qualify-browser.mjs',head);
+ const merge=workflow.indexOf('name: Checkout exact merge result',head);
+ const mergeUnit=workflow.indexOf('node --test',merge);
+ const mergeBrowser=workflow.indexOf('node scripts/qualify-browser.mjs',merge);
+ assert.ok(head>=0&&expected>head&&fetchHead>expected&&verifyFetched>fetchHead&&headCheckout>verifyFetched&&headUnit>headCheckout&&headBrowser>headUnit);
+ assert.ok(merge>headBrowser&&mergeUnit>merge&&mergeBrowser>mergeUnit);
+});
