@@ -1,8 +1,8 @@
-# M4 repository qualification
+# FrontierLords repository qualification
 
-## Current full-tree audit — 2026-12-23
+## Full-tree audit and remediation for 1.0.0 — 2026-12-23
 
-**Audited source revision:** GitHub `main` at `dcf7ed082e5345a8ff4f0bbdd55899208011122d6b6341599c0b47e670ee69ba` (52 tracked files). The review covered every tracked workflow, document, license, manifest/lock, script, browser/runtime module, game module and test. Two non-overlapping Worker lanes reviewed runtime/data integrity and pipeline/supply chain; Reviewer independently verified the consequential gameplay/data-integrity finding. Historical evidence below remains useful for earlier revisions but is superseded where its release status conflicts with this section.
+**Audited source revision:** GitHub `main` at `dcf7ed082e5345a8ff4f0bbdd55899208011122d6b6341599c0b47e670ee69ba` (52 tracked files). The review covered every tracked workflow, document, license, manifest/lock, script, browser/runtime module, game module and test. Two non-overlapping Worker lanes reviewed runtime/data integrity and pipeline/supply chain; Reviewer independently verified the consequential gameplay/data-integrity finding. Findings and fixes were integrated by PR #40 at `f9f1c96d3a6dcccbf717808ab459dea9782a6b7faeae7e62b13090d388dc4450`. PRs #41 and #44 changed documentation only; current `main` is `a3113c2c102004480c3af67e3d1a76e515d67b39147f3db089d0f75b0f653297` and its push CI passed. This audit records the 1.0.0 code line; it does not qualify future 1.0.5 runtime or visual changes. Historical evidence below remains useful for earlier revisions and is superseded where its release status conflicts with this section.
 
 ### Findings and disposition
 
@@ -18,18 +18,19 @@
 
 No additional actionable security or save-codec defect was confirmed in the independent runtime/reviewer checks. AGPL-3.0-only is present; its text is byte-identical to the system AGPL-3.0 reference. Existing save validation, deterministic APIs, localization and original Canvas assets remain unchanged by the map fix.
 
-### Verification boundaries and remaining release gates
+### Verification status and release history
 
-- Audited-base PR #39 CI `51291723413`, exact-main CI `51291909673`, and Pages run `51291985971` were successful. The Pages run predates the new browser pre-deploy step; the audit PR's exact-head required CI must qualify the changed workflow and browser test before integration.
-- PR #40 candidate `c9323ef9e4a10e8b0accff5df61efb20aa196ddbfd6c642fb97b0936f8a22707` passed required run `51309607913`: isolated `pr_head`, isolated `merge_result`, and aggregator `tests` all succeeded. Node tests and packaged-site browser qualification passed on both tested revisions. This run predates the evidence-only update to this audit record; the final PR head must remain green before integration.
-- Local current-tree tests excluding only `test/opencode-quota.test.mjs`: 78/78 pass. The full local run cannot pass that test because `jq` is absent; the documented GitHub Node 24 runner provides `jq`, and exact-head GitHub CI is the authority for that gate. No infrastructure or test workaround was installed.
-- Browser qualification was not run locally because Chrome/Chromium is absent. It must pass in exact-head GitHub CI. Browser viewport/accessibility-tree checks do not constitute physical mobile or real screen-reader acceptance.
-- The pre-existing quota guard rejects usage at/above 50%, but it is not an account-level hard spend cap and cannot account for other clients or concurrent usage. No repository OpenCode-agent, inference-smoke, or Pages workflow was dispatched for this audit; no provider billing settings were changed. Worker sessions used the configured OpenCode Go OAuth subscription and Reviewer used the dedicated Reviewer model. Provider-side billing/overage status was not independently inspected.
-- LocalStorage saves remain user-editable and are not tamper-proof; concurrent tabs are checked but browser writes are not atomic. The pinned OpenCode packages are integrity-locked and installed with scripts disabled, but are not vendored or fully source-audited; `jq` remains a required system tool.
-- Owner acceptance recorded in issue #2 comment 7991446004: both Classic and Rival completed on desktop and physical smartphone. Dedicated screen-reader support and manual acceptance excluded by owner decision (comment 7989487854); retain existing keyboard controls, semantic markup, text fallback and automated regression checks. No claim of verified screen-reader compatibility.
-- PR #40 integrated at `f9f1c96d3a6dcccbf717808ab459dea9782a6b7faeae7e62b13090d388dc4450`; final PR CI 51309965586, main CI 51310354719 and Pages 51310508170 succeeded. Final exact-release CI and explicit owner release authorization remain required. No release is authorized by this audit.
+- Audited-base PR #39 CI `51291723413`, exact-main CI `51291909673`, and Pages run `51291985971` passed. The audit remediation PR #40 then passed exact-head/merge-result CI (`51309965586`), exact-main push CI (`51310354719`), and Pages deployment (`51310508170`).
+- Local Node tests passed 78/78 excluding only `test/opencode-quota.test.mjs`, because `jq` is absent locally. GitHub CI on Node 24 ran the full suite successfully. No infrastructure or test workaround was installed.
+- Browser qualification could not run locally because Chrome/Chromium is absent. It passed in exact-head GitHub CI. Browser viewport/accessibility-tree checks are not equivalent to physical-device or screen-reader acceptance.
+- The owner reported completing Classic and Rival on desktop and physical smartphone (issue #2 comment `7991446004`). By explicit owner decision, dedicated screen-reader support/acceptance is out of scope (comment `7989487854`); keyboard controls, semantic markup, text fallback and automated regressions remain. No claim of verified screen-reader compatibility.
+- Owner separately authorized and published the stable **1.0.0** release: [GitHub Release 1.0.0](https://github.com/StanleyLl0yd/FrontierLords/releases/tag/1.0.0), tag target `f9f1c96d3a6dcccbf717808ab459dea9782a6b7faeae7e62b13090d388dc4450`. Exact-main CI `51331524484` and Pages `51310508170` passed. Owner's explicit release authorization and required 1.0.0 checks are complete; the audit itself did not grant that authorization.
+- Current `main` `a3113c2c102004480c3af67e3d1a76e515d67b39147f3db089d0f75b0f653297` passed push CI `51342730357`. Since 1.0.0, PRs #41 and #44 changed documentation only; the live playtest/runtime code remains the 1.0.0 code line.
+- Residual product/security limits remain documented: localStorage saves are user-editable and writes are not atomic across tabs; OpenCode packages are integrity-locked but not vendored/source-audited; `jq` is a system prerequisite. The 50% quota preflight is advisory, not an account-level hard spend cap; provider billing/overage was not independently inspected.
 
-This audit PR must retain protected integration, a signed commit, green required checks for both its exact head and merge result. Update persistent checkpoint issue #2 after integration with the final main SHA and check evidence.
+**Current milestone:** owner-approved 1.0.5 Visual World Expansion is active. The 1.0.0 audit above does not qualify its future runtime/art changes. Run a fresh full-tree security/quality review and complete that milestone's automated and physical acceptance before authorizing a later release. No 1.0.5 release is authorized.
+
+PR #40 was protected-squash integrated with signed commits and green exact-head/merge-result checks; issue #2 contains the final 1.0.0 release and M4 acceptance checkpoint.
 
 ---
 
