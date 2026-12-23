@@ -1,6 +1,6 @@
 const MIN_DIMENSION = 3;
 const MAX_DIMENSION = 64;
-const MAX_SEED = 0xffffffff;
+import {MAX_SEED} from './rules.mjs';
 
 function validateDimension(value, name) {
   if (
