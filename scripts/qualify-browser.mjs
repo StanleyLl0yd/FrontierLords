@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const tmp=mkdtempSync(join(tmpdir(),'frontier-browser-'));
 const site=join(tmp,'site'),profile=join(tmp,'profile'),archive=join(tmp,'artifact.tar');
-let server,chrome,ws;
+let server,chrome,chromeClose,chromeDetached=false,ws;
 const pending=new Map();
 let serial=0;
 async function eventually(fn,attempts=100,label='browser state'){
@@ -54,7 +54,9 @@ try{
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+'/';
- chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ chromeDetached=process.platform!=='win32';
+ chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-first-run','--disable-background-networking','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe'],detached:chromeDetached});
+ chromeClose=new Promise(resolve=>chrome.once('close',resolve));
  let chromeLog='';chrome.stderr.on('data',data=>{chromeLog=(chromeLog+data).slice(-4096);});
  chrome.on('error',e=>console.error(e.message));
  const port=await eventually(()=>readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0],400,'Chrome DevTools port').catch(e=>{console.error(chromeLog);throw e;});
@@ -97,7 +99,7 @@ try{
  // Isolated fixture: deterministic entropy and confirmation allow exact assertions.
  const randomFixture=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   window.seedDraws=0;window.restartOk=false;
-  const seeds=localStorage.getItem('frontierlords.save')===null?[0]:[4294967295,7];
+  const seeds=localStorage.getItem('frontierlords.save')===null?[905822282,0]:[905822282,4294967295,905822282,7];
   crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=seeds[window.seedDraws++];return buffer;};
   window.confirm=()=>window.restartOk;
  `});
@@ -106,7 +108,7 @@ try{
  await navigate(url);
  const inspect=()=>evaluate("({raw:localStorage.getItem('frontierlords.save'),seed:document.querySelector('#map-seed-display').textContent,draws:window.seedDraws,editable:!!document.querySelector('#scenario-seed'),mode:document.querySelector('#scenario-mode').value})");
  const initial=await inspect();
- assert.equal(initial.editable,false);assert.equal(initial.draws,1);assert.equal(JSON.parse(initial.raw).state.seed,0);
+ assert.equal(initial.editable,false);assert.equal(initial.draws,2);assert.equal(JSON.parse(initial.raw).state.seed,0);
  assert.equal(JSON.parse(initial.raw).version,1);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const restored=await inspect();assert.equal(restored.raw,initial.raw);assert.equal(restored.seed,initial.seed);assert.equal(restored.draws,0);
@@ -114,9 +116,9 @@ try{
  const cancelled=await inspect();assert.equal(cancelled.raw,restored.raw);assert.equal(cancelled.seed,restored.seed);assert.equal(cancelled.draws,0);
  // Consume a fixture value only through confirmed new games.
  await evaluate("window.restartOk=true;document.querySelector('#restart').click();true");
- const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,3);assert.equal(JSON.parse(rival.raw).state.seed,4294967295);assert.notEqual(rival.seed,restored.seed);assert.equal(rival.draws,1);
+ const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,3);assert.equal(JSON.parse(rival.raw).state.seed,4294967295);assert.notEqual(rival.seed,restored.seed);assert.equal(rival.draws,2);
  await evaluate("document.querySelector('#scenario-mode').value='classic';document.querySelector('#restart').click();true");
- const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,7);assert.equal(JSON.parse(classic.raw).version,1);assert.equal(classic.draws,2);assert.notEqual(classic.seed,rival.seed);
+ const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,7);assert.equal(JSON.parse(classic.raw).version,1);assert.equal(classic.draws,4);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const last=await inspect();assert.equal(last.raw,classic.raw);assert.equal(last.seed,classic.seed);assert.equal(last.draws,0);
  await evaluate("localStorage.setItem('frontierlords.save','broken-save');true");
@@ -141,7 +143,18 @@ try{
  }
 }finally{
  ws?.close();
- if(chrome){chrome.kill();await Promise.race([new Promise(r=>chrome.once('exit',r)),delay(2000)]);}
+ if(chrome){
+  const stopChrome=signal=>{
+   try{
+    if(chromeDetached&&chrome.pid)process.kill(-chrome.pid,signal);
+    else if(chrome.exitCode===null&&chrome.signalCode===null)chrome.kill(signal);
+   }catch{}
+  };
+  stopChrome('SIGTERM');
+  await Promise.race([chromeClose??Promise.resolve(),delay(2000)]);
+  stopChrome('SIGKILL');
+  await Promise.race([chromeClose??Promise.resolve(),delay(2000)]);
+ }
  server?.close();
- rmSync(tmp,{recursive:true,force:true});
+ rmSync(tmp,{recursive:true,force:true,maxRetries:10,retryDelay:100});
 }

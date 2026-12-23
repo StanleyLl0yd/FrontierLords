@@ -26,6 +26,9 @@ jobs:
           node-version: '24'
       - run: node --test
         working-directory: ${{ runner.temp }}/game
+      - name: Browser qualification
+        run: node scripts/qualify-browser.mjs
+        working-directory: ${{ runner.temp }}/game
       - name: Package Pages artifact
         run: bash scripts/package-pages.sh "$RUNNER_TEMP/artifact.tar"
         working-directory: ${{ runner.temp }}/game

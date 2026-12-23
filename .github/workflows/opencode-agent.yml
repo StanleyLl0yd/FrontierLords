@@ -30,6 +30,12 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/repository" rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C "$RUNNER_TEMP/repository" rev-parse --show-object-format)" = sha256
           test -f "$RUNNER_TEMP/repository/tasks/current.md"
+          task_status=''
+          IFS= read -r task_status < "$RUNNER_TEMP/repository/tasks/current.md" || true
+          if [[ "$task_status" != "Status: active" ]]; then
+            echo "OpenCode task is inactive; inference skipped." >&2
+            exit 1
+          fi
 
           mkdir -p "$RUNNER_TEMP/agent"
           mkdir -p "$RUNNER_TEMP/result"

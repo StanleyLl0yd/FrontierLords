@@ -9,6 +9,13 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const files=['LICENSE','app.mjs','i18n.mjs','index.html','map-art.mjs','map-input.mjs','save-slot.mjs','style.css',
  'src/combat.mjs','src/economy.mjs','src/game.mjs','src/map.mjs','src/save.mjs','src/settlement.mjs','src/rules.mjs'];
+test('Pages deployment qualifies the browser before packaging',()=>{
+ const workflow=readFileSync(join(root,'.github/workflows/pages.yml'),'utf8');
+ const unit=workflow.indexOf('node --test');
+ const browser=workflow.indexOf('node scripts/qualify-browser.mjs');
+ const packageSite=workflow.indexOf('scripts/package-pages.sh');
+ assert.ok(unit>=0&&browser>unit&&packageSite>browser);
+});
 test('Pages package is deterministic, complete and contains only allowed regular files',()=>{
  const dir=mkdtempSync(join(tmpdir(),'pages-test-'));
  try{

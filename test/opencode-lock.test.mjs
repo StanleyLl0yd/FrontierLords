@@ -29,3 +29,41 @@ test('both delegated workflows use locked installation and only the approved mod
   assert.match(workflow,/"model":"opencode-go\/deepseek-v4\.1-flash","small_model":"opencode-go\/deepseek-v4\.1-flash"/);
  }
 });
+test('OpenCode agent dispatch requires an active task before OIDC or inference',()=>{
+ const task=read('tasks/current.md'),workflow=read('.github/workflows/opencode-agent.yml');
+ assert.match(task,/^Status: (?:active|inactive)$/m);
+ const taskGate=workflow.indexOf('task_status" != "Status: active"');
+ const oidc=workflow.indexOf('oidc=$(curl');
+ assert.ok(taskGate>=0&&oidc>taskGate);
+});
+test('OpenCode smoke fails if the sole authorized model fails',()=>{
+ const workflow=read('.github/workflows/opencode-smoke.yml');
+ assert.match(workflow,/test "\$passed" -eq 1/);
+ assert.match(workflow,/test "\$failed" -eq 0/);
+});
+test('required CI qualifies the exact PR head and merge result',()=>{
+ const workflow=read('.github/workflows/ci.yml');
+ const headJob=workflow.indexOf('  pr_head:');
+ const mergeJob=workflow.indexOf('  merge_result:');
+ const requiredJob=workflow.indexOf('  tests:');
+ const head=workflow.indexOf('name: Checkout exact pull-request head');
+ const expected=workflow.indexOf('EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}',head);
+ const fetchHead=workflow.indexOf('git fetch origin "refs/pull/$PR_NUMBER/head"',head);
+ const verifyFetched=workflow.indexOf('git rev-parse FETCH_HEAD',head);
+ const headCheckout=workflow.indexOf('checkout --detach "$EXPECTED_HEAD"',head);
+ const headUnit=workflow.indexOf('node --test',head);
+ const headBrowser=workflow.indexOf('node scripts/qualify-browser.mjs',head);
+ const merge=workflow.indexOf('name: Checkout exact merge result',head);
+ const mergeUnit=workflow.indexOf('node --test',merge);
+ const mergeBrowser=workflow.indexOf('node scripts/qualify-browser.mjs',merge);
+ assert.ok(headJob>=0&&mergeJob>headJob&&requiredJob>mergeJob);
+ assert.ok(workflow.indexOf('runs-on: ubuntu-latest',headJob)>headJob);
+ assert.ok(workflow.indexOf('runs-on: ubuntu-latest',mergeJob)>mergeJob);
+ const aggregate=workflow.slice(requiredJob);
+ assert.match(aggregate,/if: always\(\)/);
+ assert.match(aggregate,/needs: \[pr_head, merge_result\]/);
+ assert.match(aggregate,/test "\$PR_HEAD_RESULT" = success/);
+ assert.match(aggregate,/test "\$MERGE_RESULT" = success/);
+ assert.ok(head>=headJob&&head<mergeJob&&expected>head&&fetchHead>expected&&verifyFetched>fetchHead&&headCheckout>verifyFetched&&headUnit>headCheckout&&headBrowser>headUnit);
+ assert.ok(merge>=mergeJob&&merge<requiredJob&&mergeUnit>merge&&mergeBrowser>mergeUnit);
+});
