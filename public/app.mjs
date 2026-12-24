@@ -74,6 +74,21 @@ const buildLabels={
 function blockedReason(){
  return state.status!=='playing'?'reason.ended':state.pendingEncounter?'reason.encounter':'';
 }
+function renderMap(state,seen){
+ const size=canvas.width/state.map[0].length;
+ if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
+  drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
+  ctx.strokeStyle='#171e1a';ctx.lineWidth=1;
+  ctx.strokeRect(x*size+.5,y*size+.5,size-1,size-1);
+ }
+ for(const k of state.rival??[]){
+  if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
+ }
+ if(ctx){
+  drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
+  drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
+ }
+}
 function renderSettlement(){
  const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
  for(const type of ['food','wood','gold']){
@@ -101,15 +116,8 @@ function renderSettlement(){
  el('recruit-reason').textContent=el('recruit').disabled?t(blockedReason()||(s.buildings.barracks===0?'reason.barracksFirst':s.troops>=TROOPS_PER_BARRACKS*s.buildings.barracks?'reason.barracksFull':'reason.resources')):'';
 }
 function render(){
- const seen=new Set(state.seen),size=canvas.width/state.map[0].length;
- if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
-  drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
-  ctx.strokeStyle='#171e1a';ctx.lineWidth=1;
-  ctx.strokeRect(x*size+.5,y*size+.5,size-1,size-1);
- }
- for(const k of state.rival??[]){
-  if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
- }
+ const seen=new Set(state.seen);
+ renderMap(state,seen);
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
  if(state.rival)el('rival-status').textContent=t('rival.status',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
  const table=el('text-map'),rows=[];
@@ -129,10 +137,6 @@ function render(){
   rows.push(row);
  }
  table.replaceChildren(...rows);
- if(ctx){
-  drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
-  drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
- }
  const h=state.hero;
  el('position').textContent=t('hero.position',h.x+1,h.y+1,t('terrain.'+state.map[h.y][h.x]),h.moves,BASE_MOVES+h.upgrades.scout,h.level,h.experience);
  for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
