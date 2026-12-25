@@ -78,8 +78,6 @@ function renderMap(state,seen){
  const size=canvas.width/state.map[0].length;
  if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
   drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
-  ctx.strokeStyle='#171e1a';ctx.lineWidth=1;
-  ctx.strokeRect(x*size+.5,y*size+.5,size-1,size-1);
  }
  for(const k of state.rival??[]){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
