@@ -74,7 +74,7 @@ try{
   assert.equal(layout.lang,'ru');assert.equal(layout.inner,width);assert.equal(layout.scroll,layout.width);
   const old=await evaluate("document.querySelector('#position').textContent");
   if(mobile){
-   const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/11,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/11}})()`);
+   const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();const cols=document.querySelectorAll('#text-map tr:first-child th').length-1;const rows=document.querySelectorAll('#text-map tr').length-1;return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/cols,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/rows}})()`);
    // A short landscape viewport may clip the target tile; use its corresponding direction button.
    if(point.y>=0&&point.y<height&&point.x>=0&&point.x<width)await touch(point.x,point.y);
    else{
