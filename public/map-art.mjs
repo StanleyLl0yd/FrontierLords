@@ -517,6 +517,52 @@ function drawRival(ctx) {
   ctx.stroke();
 }
 
+
+function drawTerrainDetail(ctx, terrain, seed) {
+  if (terrain === 'plains') {
+    ctx.fillStyle = 'rgba(255, 252, 220, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(16 + vary(seed, 0, 4), 14 + vary(seed, 8, 3), 9, 4, -0.3, 0, TWO_PI);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(76, 108, 52, 0.12)';
+    ctx.beginPath();
+    ctx.ellipse(36 + vary(seed, 16, 4), 38 + vary(seed, 24, 3), 10, 5, 0.2, 0, TWO_PI);
+    ctx.fill();
+  } else if (terrain === 'forest') {
+    ctx.fillStyle = 'rgba(8, 24, 16, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(25, 42, 18, 5, 0, 0, TWO_PI);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190, 232, 160, 0.12)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(8, 12);
+    ctx.quadraticCurveTo(25, 5, 42, 12);
+    ctx.stroke();
+  } else if (terrain === 'hills') {
+    ctx.fillStyle = 'rgba(255, 236, 180, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(18, 12, 12, 4, -0.2, 0, TWO_PI);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(92, 62, 30, 0.12)';
+    ctx.beginPath();
+    ctx.ellipse(34, 40, 13, 4, 0.1, 0, TWO_PI);
+    ctx.fill();
+  } else if (terrain === 'water') {
+    ctx.strokeStyle = 'rgba(235, 250, 255, 0.22)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(6, 18);
+    ctx.quadraticCurveTo(16, 12, 28, 17);
+    ctx.quadraticCurveTo(40, 22, 46, 16);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(18, 72, 102, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(18, 38, 10, 3.5, -0.2, 0, TWO_PI);
+    ctx.fill();
+  }
+}
+
 export function drawTerrain(ctx, terrain, x, y, size, visible) {
   if (!visible) {
     beginTile(ctx, x, y, size);
@@ -542,6 +588,7 @@ export function drawTerrain(ctx, terrain, x, y, size, visible) {
     drawWater(ctx, seed);
   }
 
+  drawTerrainDetail(ctx, terrain, seed);
   ctx.restore();
 }
 
@@ -552,12 +599,69 @@ export function drawMarker(ctx, kind, x, y, size) {
 
   beginTile(ctx, x, y, size);
 
+  ctx.fillStyle = 'rgba(12, 18, 16, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(25, 41, 16, 4.5, 0, 0, TWO_PI);
+  ctx.fill();
+
   if (kind === 'settlement') {
     drawSettlement(ctx);
   } else if (kind === 'hero') {
     drawHero(ctx);
   } else {
     drawRival(ctx);
+  }
+
+  ctx.restore();
+}
+
+
+export function drawFutureObject(ctx, kind, x, y, size) {
+  if (kind !== 'cave' && kind !== 'treasure' && kind !== 'ruin' && kind !== 'mine') {
+    return;
+  }
+
+  beginTile(ctx, x, y, size);
+
+  ctx.fillStyle = 'rgba(24, 20, 16, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(25, 40, 12, 4, 0, 0, TWO_PI);
+  ctx.fill();
+
+  if (kind === 'cave') {
+    ctx.fillStyle = '#2f2a24';
+    ctx.beginPath();
+    ctx.arc(25, 27, 9, Math.PI, TWO_PI);
+    ctx.lineTo(34, 36);
+    ctx.lineTo(16, 36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#15120f';
+    ctx.beginPath();
+    ctx.arc(25, 28, 5, Math.PI, TWO_PI);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 'treasure') {
+    ctx.fillStyle = '#d8b04a';
+    ctx.fillRect(17, 24, 16, 10);
+    ctx.fillStyle = '#8a5b25';
+    ctx.fillRect(23, 22, 4, 5);
+    ctx.fillStyle = '#f4d77a';
+    ctx.fillRect(19, 26, 3, 2);
+  } else if (kind === 'ruin') {
+    ctx.fillStyle = '#8b7d68';
+    ctx.fillRect(15, 20, 6, 18);
+    ctx.fillRect(29, 24, 6, 14);
+    ctx.fillRect(15, 34, 20, 4);
+    ctx.fillStyle = 'rgba(42, 36, 28, 0.35)';
+    ctx.fillRect(17, 22, 2, 6);
+  } else {
+    ctx.fillStyle = '#5b5f63';
+    ctx.fillRect(18, 22, 14, 13);
+    ctx.fillStyle = '#3a3d40';
+    ctx.fillRect(22, 18, 6, 6);
+    ctx.fillStyle = '#2b2e31';
+    ctx.fillRect(20, 24, 3, 3);
   }
 
   ctx.restore();
