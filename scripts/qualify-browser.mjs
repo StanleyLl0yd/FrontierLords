@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
+import {NEW_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION} from '../src/save.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const tmp=mkdtempSync(join(tmpdir(),'frontier-browser-'));
@@ -113,16 +114,16 @@ try{
  const inspect=()=>evaluate("({raw:localStorage.getItem('frontierlords.save'),seed:document.querySelector('#map-seed-display').textContent,draws:window.seedDraws,editable:!!document.querySelector('#scenario-seed'),mode:document.querySelector('#scenario-mode').value})");
  const initial=await inspect();
  assert.equal(initial.editable,false);assert.ok(initial.draws>=1);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
- assert.equal(JSON.parse(initial.raw).version,1);assert.equal(initial.mode,'classic');
+ assert.equal(JSON.parse(initial.raw).version,NEW_SAVE_VERSION);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const restored=await inspect();assert.equal(restored.raw,initial.raw);assert.equal(restored.seed,initial.seed);assert.equal(restored.draws,0);
  await evaluate("document.querySelector('#scenario-mode').value='rival';document.querySelector('#restart').click();true");
  const cancelled=await inspect();assert.equal(cancelled.raw,restored.raw);assert.equal(cancelled.seed,restored.seed);assert.equal(cancelled.draws,0);
  // Consume a fixture value only through confirmed new games.
  await evaluate("window.restartOk=true;document.querySelector('#restart').click();true");
- const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,3);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
+ const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,NEW_RIVAL_SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
  await evaluate("document.querySelector('#scenario-mode').value='classic';document.querySelector('#restart').click();true");
- const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,1);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
+ const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,NEW_SAVE_VERSION);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const last=await inspect();assert.equal(last.raw,classic.raw);assert.equal(last.seed,classic.seed);assert.equal(last.draws,0);
  await evaluate("localStorage.setItem('frontierlords.save','broken-save');true");
