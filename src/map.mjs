@@ -1,6 +1,6 @@
 const MIN_DIMENSION = 3;
 const MAX_DIMENSION = 64;
-import {MAX_SEED,OBJECTIVE} from './rules.mjs';
+import {MAX_SEED,objectiveForSize} from './rules.mjs';
 
 function validateDimension(value, name) {
   if (
@@ -107,5 +107,5 @@ export function maxRevealedTiles(map) {
 }
 
 export function isPlayableMap(map) {
-  return maxRevealedTiles(map) >= OBJECTIVE.explored;
+  return maxRevealedTiles(map) >= objectiveForSize(map[0].length).explored;
 }

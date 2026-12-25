@@ -1,4 +1,4 @@
-import {MAP_SIZE,CENTER,MAX_SEED,HERO_MAX_LEVEL,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_ENCOUNTER_XP} from './rules.mjs';
+import {MAX_SEED,HERO_MAX_LEVEL,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_ENCOUNTER_XP,centerForSize} from './rules.mjs';
 
 function assertIntegerInRange(value, min, max, name) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
@@ -27,12 +27,14 @@ function deriveStat(hash, salt) {
   return mix32((hash ^ salt) >>> 0);
 }
 
-export function encounterAt(seed, x, y) {
+export function encounterAt(seed, x, y, size = 11) {
+  if (!Number.isInteger(size) || size < 3 || size > 64) throw new RangeError('size must be a valid map dimension');
+  const center = centerForSize(size);
   assertIntegerInRange(seed, 0, MAX_SEED, 'seed');
-  assertIntegerInRange(x, 0, MAP_SIZE-1, 'x');
-  assertIntegerInRange(y, 0, MAP_SIZE-1, 'y');
+  assertIntegerInRange(x, 0, size-1, 'x');
+  assertIntegerInRange(y, 0, size-1, 'y');
 
-  if (Math.abs(x-CENTER)<=1 && Math.abs(y-CENTER)<=1) {
+  if (Math.abs(x-center)<=1 && Math.abs(y-center)<=1) {
     return null;
   }
 
@@ -59,7 +61,6 @@ export function resolveCombat(input) {
   assertIntegerInRange(enemyStrength, 2, 8, 'enemyStrength');
   assertIntegerInRange(command, 0, HERO_MAX_LEVEL-1, 'command');
 
-  // Command adds to player strength only; troop losses keep their formula.
   const playerStrength = 2 * level + 2 * troops + command;
   const victory = playerStrength >= enemyStrength;
   const troopLosses = victory

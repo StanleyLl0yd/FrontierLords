@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MAP_SIZE,CENTER,TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,HERO_MAX_LEVEL,XP_PER_LEVEL,MAX_ENCOUNTER_XP} from '../src/rules.mjs';
+import {MAP_SIZE,CENTER,TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,HERO_MAX_LEVEL,XP_PER_LEVEL,MAX_ENCOUNTER_XP,NEW_MAP_SIZE,NEW_CENTER} from '../src/rules.mjs';
 import {newGame} from '../src/game.mjs';
 import {encodeSave,decodeSave} from '../src/save.mjs';
 import {translate} from '../public/i18n.mjs';
@@ -12,8 +12,8 @@ test('v1–v3 rules are frozen until an explicit save migration',()=>{
  assert.deepEqual(RECRUIT_COST,{food:2,gold:2});
  for(const rival of [false,true]){
   const state=newGame(42,rival);
-  assert.equal(state.map.length,MAP_SIZE);
-  assert.equal(state.hero.x,CENTER);
+  assert.equal(state.map.length,NEW_MAP_SIZE);
+  assert.equal(state.hero.x,NEW_CENTER);
   assert.deepEqual(decodeSave(encodeSave(state)),state);
  }
 });

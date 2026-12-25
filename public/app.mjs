@@ -1,4 +1,4 @@
-import {TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST} from './src/rules.mjs';
+import {BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize} from './src/rules.mjs';
 import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
@@ -96,10 +96,12 @@ function renderSettlement(){
  const shortage=state.status==='playing'&&state.resources.food+p.food-u.food<=0;
  el('food-card').classList.toggle('shortage',shortage);
  el('food-warning').textContent=shortage?t('hud.shortage'):'';
- el('turn-stock').textContent=Math.min(state.turn,TURN_LIMIT)+'/'+TURN_LIMIT;
+ const turnLimit=turnLimitForSize(state.map.length);
+ el('turn-stock').textContent=Math.min(state.turn,turnLimit)+'/'+turnLimit;
  el('map-seed-display').textContent=t('hud.map',state.seed);
- el('objective-progress').textContent=t('objective.progress',state.seen.length,OBJECTIVE.explored,state.resources.wood,OBJECTIVE.wood,state.resources.gold,OBJECTIVE.gold);
- el('objective-description').textContent=t('objective.description',OBJECTIVE.explored,OBJECTIVE.wood,OBJECTIVE.gold,TURN_LIMIT);
+ const objective=objectiveForSize(state.map.length);
+ el('objective-progress').textContent=t('objective.progress',state.seen.length,objective.explored,state.resources.wood,objective.wood,state.resources.gold,objective.gold);
+ el('objective-description').textContent=t('objective.description',objective.explored,objective.wood,objective.gold,turnLimit);
  el('gather').textContent=t('orders.gather',GATHER_FOOD);
  el('recruit').textContent=t('recruit.action',RECRUIT_COST.food,RECRUIT_COST.gold);
  el('troops').textContent=t('settlement.troops',s.troops,TROOPS_PER_BARRACKS*s.buildings.barracks);
@@ -117,7 +119,7 @@ function render(){
  const seen=new Set(state.seen);
  renderMap(state,seen);
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
- if(state.rival)el('rival-status').textContent=t('rival.status',state.rival.length,RIVAL_GOAL,RIVAL_ACCELERATION_TURN);
+ if(state.rival){const rg=rivalGoalForSize(state.map.length);const ra=rivalAccelerationForSize(state.map.length);el('rival-status').textContent=t('rival.status',state.rival.length,rg,ra);}
  const table=el('text-map'),rows=[];
  const head=document.createElement('tr');
  for(let x=0;x<=state.map[0].length;x++){const th=document.createElement('th');th.scope='col';th.textContent=x||' ';head.append(th);}
@@ -151,7 +153,7 @@ function render(){
  renderSettlement();
 }
 function showMessage(){
- const key=state.status==='victory'?'result.victory':state.status==='defeat'?(state.rival?.length>=RIVAL_GOAL&&state.resources.food>0?'result.rival':'result.defeat'):message;
+ const key=state.status==='victory'?'result.victory':state.status==='defeat'?(state.rival?.length>=rivalGoalForSize(state.map.length)&&state.resources.food>0?'result.rival':'result.defeat'):message;
  el('message').textContent=t(key);
 }
 function apply(next,action){

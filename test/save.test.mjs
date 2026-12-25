@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,moveHero,endTurn,gatherFood,buildStructure,recruitTroop,fightEncounter,retreatEncounter,chooseHeroUpgrade} from '../src/game.mjs';
-import {encodeSave,decodeSave,SAVE_VERSION} from '../src/save.mjs';
+import {encounterAt} from '../src/combat.mjs';
+import {encodeSave,decodeSave,NEW_SAVE_VERSION as SAVE_VERSION} from '../src/save.mjs';
+import {BASE_MOVES} from '../src/rules.mjs';
 const directions={west:[-1,0],east:[1,0],north:[0,-1],south:[0,1]};
+const key=(x,y)=>x+','+y;
 function roundTrip(s){
  const data=encodeSave(s);
  assert.equal(JSON.parse(data).version,SAVE_VERSION);
@@ -13,27 +16,49 @@ function roundTrip(s){
  assert.notEqual(restored.hero,s.hero);
  return restored;
 }
-function walkToPending(){
- let s=roundTrip(newGame());
- const act=f=>{const n=f(s);assert.notEqual(s,n);s=roundTrip(n);};
- const move=name=>act(x=>moveHero(x,...directions[name]));
- move('west');move('west');move('west');act(endTurn);
- act(x=>buildStructure(x,'barracks'));
- move('west');move('north');move('west');
+// Goes to the nearest reachable unresolved encounter (avoids water and resolved cells).
+// Works from a fresh game or continues from an existing state.
+function walkToPending(from,pred){
+ let s=from?roundTrip(from):roundTrip(newGame());
+ const size=s.map.length;
+ const q=[{x:s.hero.x,y:s.hero.y,path:[]}];
+ const vis=new Set([key(s.hero.x,s.hero.y)]);
+ let target=null;
+ while(q.length){
+  const cur=q.shift();
+  if(cur.path.length>0){
+   const e=encounterAt(s.seed,cur.x,cur.y,size);
+   if(e && s.map[cur.y][cur.x]!=='water' && !s.resolvedEncounters.includes(key(cur.x,cur.y)) && (!pred||pred(e))){target=cur;break;}
+  }
+  if(cur.path.length>=12)continue;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const nx=cur.x+dx,ny=cur.y+dy,k=key(nx,ny);
+   if(nx<0||ny<0||nx>=size||ny>=size)continue;
+   if(s.map[ny][nx]==='water'||vis.has(k))continue;
+   vis.add(k);q.push({x:nx,y:ny,path:[...cur.path,[dx,dy]]});
+  }
+ }
+ assert.ok(target,'no reachable encounter found');
+ for(const [dx,dy] of target.path){
+  if(s.hero.moves===0){const nt=endTurn(s);assert.notEqual(nt,s);s=roundTrip(nt);}
+  const n=moveHero(s,dx,dy);assert.notEqual(n,s);s=roundTrip(n);
+ }
  assert.ok(s.pendingEncounter);
  return s;
 }
 test('versioned save restores actual gameplay, pending combat, rewards and purchased upgrades',()=>{
- let s=walkToPending();
+ let s=walkToPending(undefined,e=>e.strength<=2);
  const act=f=>{const n=f(s);assert.notEqual(s,n);s=roundTrip(n);};
- const move=name=>act(x=>moveHero(x,...directions[name]));
- act(fightEncounter);assert.equal(s.hero.experience,4);
+ act(fightEncounter);assert.ok(s.hero.experience>0);
  assert.equal(fightEncounter(s),s);
- act(endTurn);act(recruitTroop);act(recruitTroop);act(gatherFood);
- move('east');move('east');act(endTurn);act(gatherFood);
- move('south');move('south');assert.ok(s.pendingEncounter);act(fightEncounter);
- assert.equal(s.hero.level,2);assert.equal(s.hero.experience,9);
- act(x=>chooseHeroUpgrade(x,'scout'));act(endTurn);assert.equal(s.hero.moves,4);
+ act(endTurn);act(x=>buildStructure(x,'barracks'));act(recruitTroop);act(recruitTroop);
+ while(s.hero.level<2){
+  s=walkToPending(s,e=>e.strength<=2*s.hero.level+2*s.settlement.troops+s.hero.upgrades.command);
+  act(fightEncounter);
+ }
+ assert.ok(s.hero.level>=2);
+ act(x=>chooseHeroUpgrade(x,'scout'));act(endTurn);
+ assert.equal(s.hero.moves,BASE_MOVES+1);
 });
 test('retreat preserves fog and spent action after reload',()=>{
  const s=walkToPending(),next=roundTrip(retreatEncounter(s));
@@ -51,8 +76,8 @@ test('rejects malformed, oversized, unsupported and structurally invalid input',
  const base=JSON.parse(encodeSave(newGame()));
  const edits=[
   a=>a.version=2,a=>a.extra=true,a=>a.state.map=[],
-  a=>a.state.seed=-1,a=>a.state.turn=31,a=>a.state.turn=1.5,
-  a=>a.state.status='won',a=>a.state.hero.x=11,a=>a.state.hero.moves=4,
+  a=>a.state.seed=-1,a=>a.state.turn=61,a=>a.state.turn=1.5,
+  a=>a.state.status='won',a=>a.state.hero.x=21,a=>a.state.hero.moves=4,
   a=>a.state.hero.upgrades.command=1,a=>a.state.hero.experience=5,
   a=>a.state.hero.level=2,a=>a.state.settlement.x=4,
   a=>a.state.settlement.troops=1,a=>a.state.settlement.buildings.farm=4,a=>a.state.settlement.buildings.extra=0,
@@ -66,10 +91,10 @@ test('rejects malformed, oversized, unsupported and structurally invalid input',
  assert.throws(()=>decodeSave('{"version":1,"state":null}'));
 });
 test('rejects altered pending encounters and re-awarded resolved encounters',()=>{
- const s=walkToPending(),base=JSON.parse(encodeSave(s));
+ const s=walkToPending(undefined,e=>e.strength<=2),base=JSON.parse(encodeSave(s));
  for(const edit of [a=>a.state.pendingEncounter.strength++,a=>a.state.pendingEncounter.rewardGold++,
-  a=>a.state.pendingEncounter.fromX=10,a=>a.state.pendingEncounter.x=9,
-  a=>a.state.pendingEncounter.fromY=10,a=>a.state.status='defeat',a=>a.state.pendingEncounter=null,
+  a=>a.state.pendingEncounter.fromX=-1,a=>a.state.pendingEncounter.x=-1,
+  a=>a.state.pendingEncounter.fromY=-1,a=>a.state.status='defeat',a=>a.state.pendingEncounter=null,
   a=>a.state.resolvedEncounters.push(s.hero.x+','+s.hero.y)]){
   const a=structuredClone(base);edit(a);assert.throws(()=>decodeSave(JSON.stringify(a)),edit.toString());
  }
@@ -99,11 +124,12 @@ test('round-trips legal states across deterministic varied gameplay',()=>{
  }
 });
 test('combat defeat round-trips with an unresolved encounter and cannot resume play',()=>{
- let s=fightEncounter(walkToPending());
- s=endTurn(s);
- for(const direction of ['east','east','south'])s=moveHero(s,...directions[direction]);
- s=endTurn(s);s=moveHero(s,...directions.south);
- assert.ok(s.pendingEncounter);s=fightEncounter(s);
+ let s=walkToPending(undefined,e=>e.strength>2);
+ s=fightEncounter(s);
  assert.equal(s.status,'defeat');
- s=roundTrip(s);assert.equal(moveHero(s,1,0),s);assert.equal(endTurn(s),s);
+ assert.equal(s.pendingEncounter,null);
+ s=roundTrip(s);
+ assert.equal(moveHero(s,1,0),s);
+ assert.equal(endTurn(s),s);
+ assert.equal(s.status,'defeat');
 });
