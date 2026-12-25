@@ -98,9 +98,13 @@ try{
  }
  // Isolated fixture: deterministic entropy and confirmation allow exact assertions.
  const randomFixture=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
-  window.seedDraws=0;window.restartOk=false;
-  const seeds=localStorage.getItem('frontierlords.save')===null?[905822282,0]:[905822282,4294967295,905822282,7];
-  crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=seeds[window.seedDraws++];return buffer;};
+  // Deterministic, size-independent entropy: every new game draws the next
+  // seed from a counter persisted in sessionStorage so it survives page
+  // reloads. (All 21x21 seeds are playable, so randomGame never retries; a
+  // fixed array + retry assumption would not survive the size change.)
+  window.seedDraws=0;
+  let nextSeed=Number(sessionStorage.getItem('fl.nextSeed')||905822282);
+  crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=nextSeed;sessionStorage.setItem('fl.nextSeed',nextSeed+1);nextSeed++;window.seedDraws++;return buffer;};
   window.confirm=()=>window.restartOk;
  `});
  await viewport(1280,720,false);
@@ -108,7 +112,7 @@ try{
  await navigate(url);
  const inspect=()=>evaluate("({raw:localStorage.getItem('frontierlords.save'),seed:document.querySelector('#map-seed-display').textContent,draws:window.seedDraws,editable:!!document.querySelector('#scenario-seed'),mode:document.querySelector('#scenario-mode').value})");
  const initial=await inspect();
- assert.equal(initial.editable,false);assert.equal(initial.draws,2);assert.equal(JSON.parse(initial.raw).state.seed,0);
+ assert.equal(initial.editable,false);assert.equal(initial.draws,1);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
  assert.equal(JSON.parse(initial.raw).version,1);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const restored=await inspect();assert.equal(restored.raw,initial.raw);assert.equal(restored.seed,initial.seed);assert.equal(restored.draws,0);
@@ -116,9 +120,9 @@ try{
  const cancelled=await inspect();assert.equal(cancelled.raw,restored.raw);assert.equal(cancelled.seed,restored.seed);assert.equal(cancelled.draws,0);
  // Consume a fixture value only through confirmed new games.
  await evaluate("window.restartOk=true;document.querySelector('#restart').click();true");
- const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,3);assert.equal(JSON.parse(rival.raw).state.seed,4294967295);assert.notEqual(rival.seed,restored.seed);assert.equal(rival.draws,2);
+ const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,3);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.equal(rival.draws,1);
  await evaluate("document.querySelector('#scenario-mode').value='classic';document.querySelector('#restart').click();true");
- const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,7);assert.equal(JSON.parse(classic.raw).version,1);assert.equal(classic.draws,4);assert.notEqual(classic.seed,rival.seed);
+ const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,1);assert.equal(classic.draws,2);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const last=await inspect();assert.equal(last.raw,classic.raw);assert.equal(last.seed,classic.seed);assert.equal(last.draws,0);
  await evaluate("localStorage.setItem('frontierlords.save','broken-save');true");
