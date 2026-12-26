@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawTerrain,drawMarker} from '../public/map-art.mjs';
+import {drawTerrain,drawMarker,drawLandscapeBlend} from '../public/map-art.mjs';
 
 function record(draw){
  const calls=[];
@@ -8,7 +8,7 @@ function record(draw){
   set(_,key,value){calls.push(['set',key,typeof value==='object'?'gradient':value]);return true;},
   get(_,key){return (...args)=>{
    calls.push([key,...args]);
-   if(key==='createLinearGradient')return {addColorStop:(...a)=>calls.push(['addColorStop',...a])};
+   if(key==='createLinearGradient'||key==='createRadialGradient')return {addColorStop:(...a)=>calls.push(['addColorStop',...a])};
   };}
  });
  draw(ctx);
@@ -35,6 +35,27 @@ test('fog reveals no hidden terrain through the drawing operations',()=>{
  const hidden=record(ctx=>drawTerrain(ctx,'plains',2,3,40,false));
  clipped(hidden);
  for(const kind of ['forest','hills','water',undefined])assert.deepEqual(record(ctx=>drawTerrain(ctx,kind,2,3,40,false)),hidden);
+});
+ test('landscape blend is deterministic and unifies the visible terrain',()=>{
+ const map=Array.from({length:5},()=>['plains','forest','hills','water','plains']);
+ const seen=new Set(['0,0','1,1','4,4']);
+ const calls=record(ctx=>drawLandscapeBlend(ctx,250,250,map,seen,50));
+ assert.ok(calls.some(c=>c[0]==='clip'));
+ assert.equal(calls.filter(c=>c[0]==='createRadialGradient').length,4); // 3 washes + vignette
+ // No per-tile fills: every fillRect covers the full canvas (smooth wash, no seams).
+ for(const c of calls.filter(c=>c[0]==='fillRect')){
+  assert.deepEqual([c[1],c[2],c[3],c[4]],[0,0,250,250]);
+ }
+ assert.deepEqual(calls,record(ctx=>drawLandscapeBlend(ctx,250,250,map,seen,50))); // deterministic
+});
+test('landscape blend leaves hidden fog untouched by washes',()=>{
+ const map=Array.from({length:4},()=>['plains','forest','hills','water']);
+ const hidden=new Set();
+ const calls=record(ctx=>drawLandscapeBlend(ctx,200,200,map,hidden,50));
+ assert.ok(calls.some(c=>c[0]==='clip'));
+ // Only full-canvas fills (vignette) and no partial tile coverage.
+ for(const c of calls.filter(c=>c[0]==='fillRect'))assert.deepEqual([c[1],c[2],c[3],c[4]],[0,0,200,200]);
+ assert.ok(calls.some(c=>c[0]==='createRadialGradient'));
 });
 test('all three distinct markers are deterministic and clipped',()=>{
  const drawings=['settlement','hero','rival'].map(kind=>{

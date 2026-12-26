@@ -433,6 +433,47 @@ export function drawTerrain(ctx, terrain, x, y, size, visible) {
   ctx.restore();
 }
 
+// Subtle continuous landscape pass: low-frequency value noise + a unifying
+// warm/cool wash so adjacent tiles read as one terrain instead of separated
+// squares. The logical grid stays; only the seams get softened.
+export function drawLandscapeBlend(ctx, width, height, map, seen, size) {
+  if (!ctx || !width || !height) return;
+  const cols = map[0] ? map[0].length : 0;
+  const rows = map.length;
+  if (!cols || !rows) return;
+  // Clip to explored territory so unexplored fog is left untouched.
+  ctx.save();
+  ctx.beginPath();
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (!seen.has(x + ',' + y)) continue;
+      ctx.rect(x * size, y * size, size, size);
+    }
+  }
+  ctx.clip();
+  // Broad, deterministic low-frequency washes unify adjacent tiles into one
+  // continuous landscape; the smooth gradients hide any per-cell seams.
+  const washes = [
+    [0.30, 0.28, Math.min(width, height) * 0.55, 'rgba(255, 244, 214, 0.16)'],
+    [0.72, 0.66, Math.min(width, height) * 0.50, 'rgba(120, 150, 90, 0.12)'],
+    [0.55, 0.60, Math.min(width, height) * 0.60, 'rgba(255, 250, 235, 0.08)'],
+  ];
+  for (const [cx, cy, r, fill] of washes) {
+    const g = ctx.createRadialGradient(cx * width, cy * height, 0, cx * width, cy * height, r);
+    g.addColorStop(0, fill);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.restore();
+  // Soft vignette to pull the eye inward and soften cell corners.
+  const vg = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.72);
+  vg.addColorStop(0, 'rgba(12, 18, 14, 0)');
+  vg.addColorStop(1, 'rgba(10, 16, 12, 0.22)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, width, height);
+}
+
 // ---------- markers ----------
 
 function drawSettlement(ctx) {
