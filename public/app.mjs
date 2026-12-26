@@ -6,7 +6,7 @@ import {createSaveSlot} from './save-slot.mjs';
 import {translate} from './i18n.mjs';
 import {mapCanvasSize,CELL_PX} from './map-canvas.mjs';
 import {pointerCell} from './map-input.mjs';
-import {drawTerrain,drawMarker} from './map-art.mjs';
+import {drawTerrain,drawMarker,drawLandscapeBlend} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 const el=id=>document.getElementById(id);
 if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
@@ -85,6 +85,7 @@ function renderMap(state,seen){
  if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
   drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
  }
+ drawLandscapeBlend(ctx,canvas.width,canvas.height,state.map,seen,size);
  for(const k of state.rival??[]){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
  }
