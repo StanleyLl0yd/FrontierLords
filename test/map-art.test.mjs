@@ -66,16 +66,26 @@ test('full map draws every cell terrain (no fog) then blends the whole canvas',(
  assert.ok(calls.some(c=>c[0]==='createRadialGradient'));
  assert.ok(calls.some(c=>c[0]==='clip'));
 });
-test('unexplored fog mask only paints the given cells',()=>{
- const calls=record(ctx=>drawUnexploredFog(ctx,['1,2','3,0'],50));
+test('unexplored fog mask is one soft mass clipped to the given cells',()=>{
+ const calls=record(ctx=>drawUnexploredFog(ctx,['1,2','3,0'],50,200,200));
+ // clip path = one rect per unexplored cell
  const tiles=calls.filter(c=>c[0]==='rect'&&c[3]===50&&c[4]===50);
  assert.deepEqual(tiles,[['rect',50,100,50,50],['rect',150,0,50,50]]);
- assert.equal(calls.filter(c=>c[0]==='save').length,2);
- assert.equal(calls.filter(c=>c[0]==='restore').length,2);
+ assert.ok(calls.some(c=>c[0]==='clip'));
+ assert.ok(calls.some(c=>c[0]==='createRadialGradient'));
+ // single veil fill over the whole canvas (soft, not per-cell opaque fog)
+ assert.equal(calls.filter(c=>c[0]==='fillRect').length,1);
+ assert.equal(calls.filter(c=>c[0]==='save').length,1);
+ assert.equal(calls.filter(c=>c[0]==='restore').length,1);
 });
 test('unexplored fog mask skips invalid/negative coordinates',()=>{
- const calls=record(ctx=>drawUnexploredFog(ctx,['NaN,0','2,x','-1,3'],50));
- assert.equal(calls.filter(c=>c[0]==='rect').length,0);
+ const calls=record(ctx=>drawUnexploredFog(ctx,['NaN,0','2,x','-1,3'],50,200,200));
+ assert.equal(calls.filter(c=>c[0]==='rect').length,0); // no clip cells
+ assert.equal(calls.filter(c=>c[0]==='fillRect').length,0); // nothing painted
+});
+test('unexplored fog mask with no cells paints nothing',()=>{
+ const calls=record(ctx=>drawUnexploredFog(ctx,[],50,200,200));
+ assert.equal(calls.length,0);
 });
 test('all three distinct markers are deterministic and clipped',()=>{
  const drawings=['settlement','hero','rival'].map(kind=>{

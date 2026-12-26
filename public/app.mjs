@@ -88,7 +88,7 @@ function renderMap(state,seen){
   // Reveal: fog only on unexplored cells, so the grid appears as progressive discovery.
   const unexplored=new Set();
   for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++)if(!seen.has(x+','+y))unexplored.add(x+','+y);
-  drawUnexploredFog(ctx,unexplored,size);
+  drawUnexploredFog(ctx,unexplored,size,canvas.width,canvas.height);
  }
  for(const k of state.rival??[]){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}

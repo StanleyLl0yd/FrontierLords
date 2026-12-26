@@ -347,15 +347,35 @@ function drawWater(ctx, seed) {
 
 // Draw the fog/reveal mask over the given unexplored cells so the full
 // natural map underneath is only exposed progressively.
-export function drawUnexploredFog(ctx, unexplored, size) {
+export function drawUnexploredFog(ctx, unexplored, size, width, height) {
   if (!ctx || !size) return;
+  const cells=[];
   for (const k of unexplored) {
     const [x, y] = k.split(',').map(Number);
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) continue;
-    beginTile(ctx, x, y, size);
-    drawFog(ctx);
-    ctx.restore();
+    cells.push([x,y]);
   }
+  if (!cells.length) return;
+  // One soft fog mass clipped to the unexplored cells: no hard square edges,
+  // and translucent enough that the natural landscape underneath hints through.
+  ctx.save();
+  ctx.beginPath();
+  for (const [x,y] of cells) ctx.rect(x*size, y*size, size, size);
+  ctx.clip();
+  const g=ctx.createRadialGradient((width??0)/2,(height??0)/2,Math.min(width??0,height??0)*0.1,(width??0)/2,(height??0)/2,Math.max(width??0,height??0)*0.75);
+  g.addColorStop(0,'rgba(34, 38, 40, 0.92)');
+  g.addColorStop(0.55,'rgba(26, 30, 32, 0.9)');
+  g.addColorStop(1,'rgba(18, 22, 24, 0.82)');
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,width??size*100,height??size*100);
+  // faint terrain hint so unexplored reads as a soft landscape, not flat black
+  ctx.globalAlpha=0.12;
+  for(let i=0;i<6;i++){
+    const x=(i*37)%Math.max(1,(width??size*100)/size);
+    const y=(i*53)%Math.max(1,(height??size*100)/size);
+    softEllipse(ctx,x*size,y*size,size*0.6,size*0.25,i*0.7,'rgba(180, 200, 150, 0.5)');
+  }
+  ctx.restore();
 }
 
 function drawFog(ctx) {
