@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawTerrain,drawMarker,drawLandscapeBlend} from '../public/map-art.mjs';
+import {drawTerrain,drawMarker,drawLandscapeBlend,drawFullMap,drawUnexploredFog} from '../public/map-art.mjs';
 
 function record(draw){
  const calls=[];
@@ -56,6 +56,26 @@ test('landscape blend leaves hidden fog untouched by washes',()=>{
  // Only full-canvas fills (vignette) and no partial tile coverage.
  for(const c of calls.filter(c=>c[0]==='fillRect'))assert.deepEqual([c[1],c[2],c[3],c[4]],[0,0,200,200]);
  assert.ok(calls.some(c=>c[0]==='createRadialGradient'));
+});
+test('full map draws every cell terrain (no fog) then blends the whole canvas',()=>{
+ const map=Array.from({length:4},()=>['plains','forest','hills','water']);
+ const calls=record(ctx=>drawFullMap(ctx,map,200,200,50));
+ // 16 terrain tiles + 16 clip rects in the landscape blend = 32 size-50 rects.
+ const tiles=calls.filter(c=>c[0]==='rect'&&c[3]===50&&c[4]===50);
+ assert.equal(tiles.length,32);
+ assert.ok(calls.some(c=>c[0]==='createRadialGradient'));
+ assert.ok(calls.some(c=>c[0]==='clip'));
+});
+test('unexplored fog mask only paints the given cells',()=>{
+ const calls=record(ctx=>drawUnexploredFog(ctx,['1,2','3,0'],50));
+ const tiles=calls.filter(c=>c[0]==='rect'&&c[3]===50&&c[4]===50);
+ assert.deepEqual(tiles,[['rect',50,100,50,50],['rect',150,0,50,50]]);
+ assert.equal(calls.filter(c=>c[0]==='save').length,2);
+ assert.equal(calls.filter(c=>c[0]==='restore').length,2);
+});
+test('unexplored fog mask skips invalid/negative coordinates',()=>{
+ const calls=record(ctx=>drawUnexploredFog(ctx,['NaN,0','2,x','-1,3'],50));
+ assert.equal(calls.filter(c=>c[0]==='rect').length,0);
 });
 test('all three distinct markers are deterministic and clipped',()=>{
  const drawings=['settlement','hero','rival'].map(kind=>{

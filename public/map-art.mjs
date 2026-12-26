@@ -345,6 +345,19 @@ function drawWater(ctx, seed) {
   ctx.stroke();
 }
 
+// Draw the fog/reveal mask over the given unexplored cells so the full
+// natural map underneath is only exposed progressively.
+export function drawUnexploredFog(ctx, unexplored, size) {
+  if (!ctx || !size) return;
+  for (const k of unexplored) {
+    const [x, y] = k.split(',').map(Number);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) continue;
+    beginTile(ctx, x, y, size);
+    drawFog(ctx);
+    ctx.restore();
+  }
+}
+
 function drawFog(ctx) {
   const g = ctx.createLinearGradient(0, 0, 50, 50);
   g.addColorStop(0, '#2b2e30');
@@ -472,6 +485,28 @@ export function drawLandscapeBlend(ctx, width, height, map, seen, size) {
   vg.addColorStop(1, 'rgba(10, 16, 12, 0.22)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, width, height);
+}
+
+// Render the entire map as one natural, continuous landscape (every cell's
+// terrain, no fog). The caller overlays a fog mask on unexplored cells so the
+// logical grid only appears as a progressive reveal.
+export function drawFullMap(ctx, map, width, height, size) {
+  if (!ctx || !width || !height) return;
+  const rows = map.length;
+  const cols = rows ? map[0].length : 0;
+  if (!rows || !cols) return;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      drawTerrain(ctx, map[y][x], x, y, size, true);
+    }
+  }
+  drawLandscapeBlend(ctx, width, height, map, allKeys(rows, cols), size);
+}
+
+function allKeys(rows, cols) {
+  const keys = new Set();
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) keys.add(x + ',' + y);
+  return keys;
 }
 
 // ---------- markers ----------

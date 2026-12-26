@@ -6,7 +6,7 @@ import {createSaveSlot} from './save-slot.mjs';
 import {translate} from './i18n.mjs';
 import {mapCanvasSize,CELL_PX} from './map-canvas.mjs';
 import {pointerCell} from './map-input.mjs';
-import {drawTerrain,drawMarker,drawLandscapeBlend} from './map-art.mjs';
+import {drawTerrain,drawMarker,drawLandscapeBlend,drawFullMap,drawUnexploredFog} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 const el=id=>document.getElementById(id);
 if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
@@ -82,10 +82,14 @@ function blockedReason(){
 function renderMap(state,seen){
  resizeCanvas(state.map.length);
  const size=CELL_PX;
- if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
-  drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
+ if(ctx){
+  // Base: the whole map rendered as one natural, continuous landscape.
+  drawFullMap(ctx,state.map,canvas.width,canvas.height,size);
+  // Reveal: fog only on unexplored cells, so the grid appears as progressive discovery.
+  const unexplored=new Set();
+  for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++)if(!seen.has(x+','+y))unexplored.add(x+','+y);
+  drawUnexploredFog(ctx,unexplored,size);
  }
- drawLandscapeBlend(ctx,canvas.width,canvas.height,state.map,seen,size);
  for(const k of state.rival??[]){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
  }
