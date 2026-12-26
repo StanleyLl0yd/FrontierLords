@@ -8,8 +8,10 @@ test('map fallback retains localized status and open text alternative',()=>{
  assert.match(html,/id="map-fallback" hidden role="status" data-text="map.fallback"/);
  assert.match(html,/<details id="map-details">/);
  assert.ok(app.includes("el('map-details').open=true"));
- assert.ok(app.includes("if(ctx)for("));
- assert.ok(app.includes("if(ctx&&seen.has(k))"));
+ assert.ok(app.includes("if(ctx){"));
+ assert.ok(app.includes("drawFullMap"));
+ assert.ok(app.includes("drawUnexploredFog"));
+ assert.ok(app.includes("if(ctx&&seen.has(k))"), 'markers stay guarded by visibility');
  assert.match(css,/\[hidden\]\{display:none!important\}/);
  assert.notEqual(translate('ru','map.fallback'),translate('en','map.fallback'));
 });
