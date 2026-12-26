@@ -7,7 +7,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const files=['LICENSE','app.mjs','i18n.mjs','index.html','map-art.mjs','map-input.mjs','save-slot.mjs','style.css',
+const files=['LICENSE','app.mjs','i18n.mjs','index.html','map-art.mjs','map-input.mjs','map-canvas.mjs','save-slot.mjs','style.css',
  'src/combat.mjs','src/economy.mjs','src/game.mjs','src/map.mjs','src/save.mjs','src/settlement.mjs','src/rules.mjs'];
 test('Pages deployment qualifies the browser before packaging',()=>{
  const workflow=readFileSync(join(root,'.github/workflows/pages.yml'),'utf8');

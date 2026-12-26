@@ -73,6 +73,13 @@ try{
   await evaluate("document.querySelector('#language').value='ru';document.querySelector('#language').dispatchEvent(new Event('change'));true");
   const layout=await evaluate("({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,inner:innerWidth,lang:document.documentElement.lang})");
   assert.equal(layout.lang,'ru');assert.equal(layout.inner,width);assert.equal(layout.scroll,layout.width);
+  // Cell invariant: backing store = mapSize*CELL_PX and rendered cell stays proportional.
+  const cell=await evaluate("(()=>{const c=document.querySelector('#map');const cols=document.querySelectorAll('#text-map tr:first-child th').length-1;const rows=document.querySelectorAll('#text-map tr').length-1;const rect=c.getBoundingClientRect();return {cols,rows,w:c.width,h:c.height,displayPx:rect.width,backingPerCell:c.width/cols,displayPerCell:rect.width/cols}})()");
+  assert.equal(cell.cols,cell.rows);
+  assert.equal(cell.backingPerCell,50);
+  assert.equal(cell.w,cell.h);
+  assert.ok(cell.backingPerCell>=50&&cell.backingPerCell<=50);
+  assert.ok(cell.displayPerCell>0,`displayed cell degenerate: ${cell.displayPerCell}px`);
   const old=await evaluate("document.querySelector('#position').textContent");
   if(mobile){
    const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();const cols=document.querySelectorAll('#text-map tr:first-child th').length-1;const rows=document.querySelectorAll('#text-map tr').length-1;return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/cols,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/rows}})()`);
