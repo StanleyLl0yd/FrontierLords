@@ -4,6 +4,7 @@ import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
 import {createSaveSlot} from './save-slot.mjs';
 import {translate} from './i18n.mjs';
+import {mapCanvasSize,CELL_PX} from './map-canvas.mjs';
 import {pointerCell} from './map-input.mjs';
 import {drawTerrain,drawMarker} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
@@ -14,6 +15,10 @@ if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||
  throw new Error('incompatible page revision');
 }
 const canvas=el('map');
+function resizeCanvas(mapSize){
+ const {backing}=mapCanvasSize(mapSize);
+ if(backing&&(canvas.width!==backing||canvas.height!==backing)){canvas.width=backing;canvas.height=backing;}
+}
 let ctx=null;
 try{ctx=canvas.getContext('2d');}catch{}
 if(!ctx){
@@ -75,7 +80,8 @@ function blockedReason(){
  return state.status!=='playing'?'reason.ended':state.pendingEncounter?'reason.encounter':'';
 }
 function renderMap(state,seen){
- const size=canvas.width/state.map[0].length;
+ resizeCanvas(state.map.length);
+ const size=CELL_PX;
  if(ctx)for(let y=0;y<state.map.length;y++)for(let x=0;x<state.map[y].length;x++){
   drawTerrain(ctx,state.map[y][x],x,y,size,seen.has(x+','+y));
  }
