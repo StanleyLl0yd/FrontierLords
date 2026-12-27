@@ -345,8 +345,7 @@ function drawWater(ctx, seed) {
   ctx.stroke();
 }
 
-// Draw the fog/reveal mask over the given unexplored cells so the full
-// natural map underneath is only exposed progressively.
+// Opaque, terrain-independent fog over unexplored cells.
 export function drawUnexploredFog(ctx, unexplored, size, width, height) {
   if (!ctx || !size) return;
   const cells=[];
@@ -356,19 +355,18 @@ export function drawUnexploredFog(ctx, unexplored, size, width, height) {
     cells.push([x,y]);
   }
   if (!cells.length) return;
-  // One soft fog mass clipped to the unexplored cells: no hard square edges,
-  // and translucent enough that the natural landscape underneath hints through.
+  // One opaque atmospheric fog mass clipped to the unexplored cells.
   ctx.save();
   ctx.beginPath();
   for (const [x,y] of cells) ctx.rect(x*size, y*size, size, size);
   ctx.clip();
   const g=ctx.createRadialGradient((width??0)/2,(height??0)/2,Math.min(width??0,height??0)*0.1,(width??0)/2,(height??0)/2,Math.max(width??0,height??0)*0.75);
-  g.addColorStop(0,'rgba(34, 38, 40, 0.92)');
-  g.addColorStop(0.55,'rgba(26, 30, 32, 0.9)');
-  g.addColorStop(1,'rgba(18, 22, 24, 0.82)');
+  g.addColorStop(0,'#222628');
+  g.addColorStop(0.55,'#1a1e20');
+  g.addColorStop(1,'#121618');
   ctx.fillStyle=g;
   ctx.fillRect(0,0,width??size*100,height??size*100);
-  // faint terrain hint so unexplored reads as a soft landscape, not flat black
+  // Decorative haze independent of the actual terrain.
   ctx.globalAlpha=0.12;
   for(let i=0;i<6;i++){
     const x=(i*37)%Math.max(1,(width??size*100)/size);
@@ -521,6 +519,38 @@ export function drawFullMap(ctx, map, width, height, size) {
     }
   }
   drawLandscapeBlend(ctx, width, height, map, allKeys(rows, cols), size);
+}
+
+// Cache immutable terrain by map identity. Only explored pixels reach the
+// visible canvas; no hidden terrain is ever composited underneath the fog.
+export function createMapRenderer(createCanvas) {
+  let cachedMap, cachedSize, layer;
+  return (ctx, map, seen, size) => {
+    const rows = map.length, cols = map[0].length;
+    const width = cols * size, height = rows * size;
+    if (cachedMap !== map || cachedSize !== size) {
+      layer = createCanvas();
+      layer.width = width;
+      layer.height = height;
+      const terrain = layer.getContext('2d');
+      if (terrain) drawFullMap(terrain, map, width, height, size);
+      else layer = null;
+      cachedMap = map;
+      cachedSize = size;
+    }
+    const unexplored = [];
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (!seen.has(x + ',' + y)) {
+        unexplored.push(x + ',' + y);
+      } else if (layer) {
+        const px = x * size, py = y * size;
+        ctx.drawImage(layer, px, py, size, size, px, py, size, size);
+      } else {
+        drawTerrain(ctx, map[y][x], x, y, size, true);
+      }
+    }
+    drawUnexploredFog(ctx, unexplored, size, width, height);
+  };
 }
 
 function allKeys(rows, cols) {

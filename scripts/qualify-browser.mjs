@@ -119,7 +119,11 @@ try{
  await cdp('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'local_storage'});
  await navigate(url);
  const inspect=()=>evaluate("({raw:localStorage.getItem('frontierlords.save'),seed:document.querySelector('#map-seed-display').textContent,draws:window.seedDraws,editable:!!document.querySelector('#scenario-seed'),mode:document.querySelector('#scenario-mode').value})");
+ // Read the pixels of the top-left 8x8 cells, outside the initial reveal.
+ // Different seeds must produce exactly the same opaque fog in the real app.
+ const fogPixels=()=>evaluate("(()=>{const c=document.querySelector('#map'),d=c.getContext('2d').getImageData(0,0,400,400).data;let hash=2166136261;for(let i=0;i<d.length;i++){if(i%4===3&&d[i]!==255)throw Error('transparent fog');hash=Math.imul(hash^d[i],16777619);}return hash>>>0;})()");
  const initial=await inspect();
+ const initialFog=await fogPixels();
  assert.equal(initial.editable,false);assert.ok(initial.draws>=1);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
  assert.equal(JSON.parse(initial.raw).version,NEW_SAVE_VERSION);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
@@ -128,7 +132,7 @@ try{
  const cancelled=await inspect();assert.equal(cancelled.raw,restored.raw);assert.equal(cancelled.seed,restored.seed);assert.equal(cancelled.draws,0);
  // Consume a fixture value only through confirmed new games.
  await evaluate("window.restartOk=true;document.querySelector('#restart').click();true");
- const rival=await inspect();assert.equal(JSON.parse(rival.raw).version,NEW_RIVAL_SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
+ const rival=await inspect();assert.equal(await fogPixels(),initialFog,'Unexplored pixels must not depend on terrain or rival mode');assert.equal(JSON.parse(rival.raw).version,NEW_RIVAL_SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
  await evaluate("document.querySelector('#scenario-mode').value='classic';document.querySelector('#restart').click();true");
  const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,NEW_SAVE_VERSION);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
