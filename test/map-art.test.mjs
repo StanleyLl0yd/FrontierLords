@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawTerrain,drawMarker,drawLandscapeBlend,drawFullMap,drawUnexploredFog,createMapRenderer} from '../public/map-art.mjs';
+import {drawTerrain,drawMarker,drawLandscapeBlend,drawFullMap,drawUnexploredFog,createMapRenderer,drawTerrainTransitions,drawFutureObject} from '../public/map-art.mjs';
 
 function record(draw){
  const calls=[];
@@ -100,25 +100,53 @@ test('all three distinct markers are deterministic and clipped',()=>{
  assert.deepEqual(record(ctx=>drawMarker(ctx,'unknown',2,3,40)),[]);
 });
 
-test('app renderer copies only explored cells and caches static terrain',()=>{
+test('app renderer copies only explored pixels and caches both terrain and reveal',()=>{
  const map=[['plains','water'],['forest','hills']];
- let builds=0;
+ const layers=[];
  const draw=createMapRenderer(()=>{
-  builds++;
-  return {getContext:()=>new Proxy({},{
-   get:(_,key)=>key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},
-   set:()=>true
-  })};
+  const calls=[];
+  const ctx=new Proxy({},{
+   get:(_,key)=>(...args)=>{calls.push([key,...args]);if(key==='createLinearGradient'||key==='createRadialGradient')return {addColorStop:(...a)=>calls.push(['addColorStop',...a])};},
+   set:(_,key,value)=>{calls.push(['set',key,typeof value==='object'?'gradient':value]);return true;}
+  });
+  const canvas={getContext:()=>ctx,calls};layers.push(canvas);return canvas;
  });
  const render=(m,seen)=>record(ctx=>draw(ctx,m,new Set(seen),50));
  const copies=c=>c.filter(x=>x[0]==='drawImage').map(x=>x.slice(2));
  const a=render(map,['0,0']);
- assert.deepEqual(copies(a),[[0,0,50,50,0,0,50,50]]);
- const b=render(map,['0,0','1,1']);
- assert.deepEqual(copies(b),[[0,0,50,50,0,0,50,50],[50,50,50,50,50,50,50,50]]);
- assert.equal(builds,1);
+ const revealed=layers[1].calls;
+ assert.deepEqual(copies(revealed),[[0,0,50,50,0,0,50,50]]);
+ assert.deepEqual(copies(a),[[0,0]]);
+ const first=revealed.slice(),count=revealed.length;
+ render(map,['0,0']);
+ assert.equal(revealed.length,count,'static fog and terrain must not repaint');
+ render(map,['0,0','1,1']);
+ assert.deepEqual(copies(revealed.slice(count)),[[0,0,50,50,0,0,50,50],[50,50,50,50,50,50,50,50]]);
+ assert.equal(layers.length,2);
  const changed=[['plains','forest'],['water','hills']];
- const c=render(changed,['0,0']);
- assert.deepEqual(c.filter(x=>x[0]!=='drawImage'),a.filter(x=>x[0]!=='drawImage'));
- assert.equal(builds,2);
+ render(changed,['0,0']);
+ assert.deepEqual(layers[3].calls.filter(x=>x[0]!=='drawImage'),first.filter(x=>x[0]!=='drawImage'));
+ assert.equal(layers.length,4);
+});
+test('terrain transitions depend only on explored neighboring cells',()=>{
+ const map=[['plains','water'],['forest','hills']];
+ const hidden=new Set(['0,0']);
+ assert.deepEqual(record(ctx=>drawTerrainTransitions(ctx,map,hidden,50)),[]);
+ const seen=new Set(['0,0','1,0']);
+ const edge=record(ctx=>drawTerrainTransitions(ctx,map,seen,50));
+ assert.ok(edge.some(c=>c[0]==='bezierCurveTo'));
+ assert.ok(edge.some(c=>c[0]==='clip'));
+ assert.deepEqual(edge,record(ctx=>drawTerrainTransitions(ctx,[['plains','water'],['water','forest']],seen,50)));
+ assert.deepEqual(record(ctx=>drawTerrainTransitions(ctx,[['plains','plains'],['water','hills']],seen,50)),[]);
+});
+test('settlement development changes the artwork; future objects remain distinct',()=>{
+ const village=record(ctx=>drawMarker(ctx,'settlement',2,3,40,{buildings:{farm:0,lumberMill:0,barracks:0}}));
+ const developed=record(ctx=>drawMarker(ctx,'settlement',2,3,40,{buildings:{farm:2,lumberMill:1,barracks:2}}));
+ assert.notDeepEqual(village,developed);
+ clipped(village);clipped(developed);
+ const drawings=['cave','treasure','ruin','mine'].map(kind=>{
+  const draw=ctx=>drawFutureObject(ctx,kind,2,3,40);
+  const a=record(draw);clipped(a);assert.deepEqual(a,record(draw));return JSON.stringify(a);
+ });
+ assert.equal(new Set(drawings).size,4);
 });

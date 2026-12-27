@@ -117,8 +117,8 @@ function renderMap(state,seen){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
  }
  if(ctx){
-  drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
-  drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
+  drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size,{buildings:state.settlement.buildings});
+  drawMarker(ctx,'hero',state.hero.x,state.hero.y,size,{shared:state.hero.x===state.settlement.x&&state.hero.y===state.settlement.y});
   fitCamera();
  }
 }
