@@ -79,6 +79,21 @@ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])te
  t.diagnostic('Victory on turn '+(state.turn-1)+' · sites '+state.resolvedSites.length);
  assert.deepEqual(decodeSave(encodeSave(state)),state);
 });
+test('simultaneous rival expansion and completed objectives cannot be saved as a loss',()=>{
+ const win=play(42,true,false,true);
+ const data=JSON.parse(encodeSave(win));
+ const s=data.state;
+ assert.equal(s.status,'victory');
+ assert.ok(s.turn<=TURN_LIMIT);
+ s.turn=40;
+ s.rival=win.map.flatMap((row,y)=>row.map((cell,x)=>cell==='water'?null:x+','+y))
+  .filter(k=>k&&k!==s.hero.x+','+s.hero.y&&k!==s.settlement.x+','+s.settlement.y).slice(0,RIVAL_GOAL);
+ assert.equal(decodeSave(JSON.stringify(data)).status,'victory');
+ s.status='defeat';
+ assert.throws(()=>decodeSave(JSON.stringify(data)));
+ s.resources.food=0;
+ assert.equal(decodeSave(JSON.stringify(data)).status,'defeat');
+});
 test('site-seeking development wins both modes without resource-only waits',t=>{
  const turns=[];
  for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){

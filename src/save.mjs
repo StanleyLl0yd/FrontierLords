@@ -196,7 +196,7 @@ function normalizeState(raw, gameInput, rivalMode) {
     if (turn < 2 || resources.food <= 0 || !objectiveMet) invalid();
   } else if (status === 'defeat') {
     if (turn < turnLimit+1 && resources.food > 0 && !unresolvedHero && rival?.length !== rivalGoal) invalid();
-    if (turn === turnLimit+1 && resources.food > 0 && objectiveMet) invalid();
+    if ((turn === turnLimit+1 || rival?.length === rivalGoal) && resources.food > 0 && objectiveMet) invalid();
   }
 
   return {
