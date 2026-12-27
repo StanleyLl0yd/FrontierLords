@@ -32,6 +32,8 @@ Your progress saves in this browser on this device. There are no accounts, no cl
 
 New games take place on a 21×21 map with clustered forests, hills and water. Uncover 225 tiles and have 130 wood and 180 gold on hand by the end of turn 50. Develop at least one farm, lumber mill and barracks, keep two troops, and allocate two hero upgrade points. Keep food above zero, and in Rival Frontier finish before the rival claims 62 tiles. Each building level also brings one extra gold per turn (base +1); investigate caves, treasure, ruins and mines for one-time rewards using one hero action. Caves must be cleared in combat first. At any site you may take 10 wood instead of its normal reward. Both choices close the site. Plains cost one action, forests and hills two, but you can always spend your final action to enter passable terrain. Direction buttons show the action cost. Command adds strength and reduces casualties in some victories, while Scout increases actions starting next turn. During development only the current format is supported. A damaged or outdated save starts a new game with a notice and is replaced automatically.
 
+A farm and a lumber mill open the market. Spend three actions to trade 6 food for 2 wood or 2 gold, or 6 wood for 3 gold. Upgrade the farm to level 2 for 3 wood or gold per food sale. Upgrade the mill to level 2 for 5 gold per wood sale. Keep enough food for upkeep.
+
 ## A small favor
 
 If Frontier Lords is a pleasant place to spend a few turns, a [star on GitHub](https://github.com/StanleyLl0yd/FrontierLords) helps other players find it. No pressure either way—the settlement is glad to have you.

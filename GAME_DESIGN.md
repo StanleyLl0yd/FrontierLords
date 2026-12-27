@@ -41,6 +41,6 @@ Acceptance: verify current-format round trips in both modes and automatic recove
 
 ## 1.2.0 settlement market
 
-Develop both a farm and a lumber mill to open the settlement market. Each trade spends one hero action anywhere outside encounters during play. Exchange 6 food for 3 wood or 3 gold, or 6 wood for 3 gold. A level 2 farm improves food exports to 4 units received. A level 2 mill improves wood exports to 5 gold. These specializations follow building investment and can coexist. No passive market payout or additional victory requirement.
+Develop both a farm and a lumber mill to open the settlement market. Each trade spends three hero actions anywhere outside encounters during play. Exchange 6 food for 2 wood or 2 gold, or 6 wood for 3 gold. A level 2 farm improves food exports to 3 units received. A level 2 mill improves wood exports to 5 gold. These specializations follow building investment and can coexist. No passive market payout or additional victory requirement.
 
 Acceptance requires visible rates and unlock conditions in both languages, exact resource and action debits, blocked invalid trades, save restoration and paired runs showing a measurable benefit over waiting. Preserve the no-trade results as controls. Check the same six seeds in both modes and guard against resource-only waits on routes using the market.

@@ -1,5 +1,9 @@
 # FrontierLords repository qualification
 
+## Settlement trade qualification
+
+The v14 market uses existing buildings and resources. A one-action prototype let a developed hero sell multiple batches cheaply and finish as early as turn 32. Three actions and smaller food payouts keep movement valuable. On the same 12 direct routes the market cut measured late waits from five to zero and saved 15 turns in total. Victories took 34–48 turns, 10/12 in the 35–50 target. This strategy trades after the exploration goal while keeping at least six food. The control route deliberately never trades. No claim about every possible route or real play time.
+
 ## Independent review of #63 and follow-up
 
 A separate reviewer inspected all 60 tracked files of tree `fac002c2` including game, saves, rendering, tests, SVG, packaging, workflows, dependency declarations and documentation. No critical finding. The reviewer did not execute the full suite, inspect external packages or verify live settings or devices. Maintainer verification on #63 included 108 local tests, CI 52126931276, main CI 52127213879 and inspection of desktop and phone Canvas captures. The grid remains visible at shorelines. Owner visual and device checks remain open.
@@ -8,7 +12,7 @@ A forged defeat could pass with completed objectives, food remaining and 62 riva
 
 ## Current-format and pacing checks (incremental)
 
-The owner retired old formats. #62 removed compatibility tests and consolidated both modes. Current v13 adds irreversible site reward choices. Older audit entries describe historical builds only.
+The owner retired old formats. #62 removed compatibility tests and consolidated both modes. PR #63 added irreversible site reward choices. Older audit entries describe historical builds only.
 
 On six fixed seeds in both modes, the standard developed route won in 36–48 turns. A site-seeking route with a second mill won in 33–46 turns (11/12 in target), with no full idle turns or resource-only stalls after exploration. Mere movement does not count as economic progress for this check. Command-focused slow play includes both timeout and rival losses. These are deterministic simulations with map knowledge, not real session durations. Raising resource targets alone caused waiting in experiments, so movement now reflects terrain and salvage competes with the normal site reward.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buildStructure,recruitTroop,chooseHeroUpgrade,heroUpgradePoints,investigateSite} from '../src/game.mjs';
+import {trade,newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buildStructure,recruitTroop,chooseHeroUpgrade,heroUpgradePoints,investigateSite} from '../src/game.mjs';
 
 import {OBJECTIVE,TURN_LIMIT,RIVAL_GOAL} from '../src/rules.mjs';
 import {encounterAt} from '../src/combat.mjs';
@@ -22,7 +22,7 @@ function route(state,target){
  }
  return [];
 }
-function play(seed,rival,slow=false,lean=false){
+function play(seed,rival,slow=false,lean=false,report={waits:0,trades:0},market=false){
  let state=newGame(seed,rival);
  const objective=OBJECTIVE;
  for(let turn=0;turn<TURN_LIMIT&&state.status==='playing';turn++){
@@ -41,6 +41,11 @@ function play(seed,rival,slow=false,lean=false){
     const next=gatherFood(state);
     if(next!==state){state=next;continue;}
    }
+   if(market&&state.seen.length>=objective.explored&&state.resources.food>=12){
+    const type=state.resources.wood<objective.wood?'foodWood':state.resources.gold<objective.gold?'foodGold':null;
+    const next=trade(state,type);
+    if(next!==state){state=next;report.trades++;continue;}
+   }
    const visibleClaims=new Set((state.rival??[]).filter(k=>state.seen.includes(k)));
    const counter=!slow&&visibleClaims.size?route(state,visibleClaims):[];
    if(state.seen.length>=objective.explored&&state.resources.wood>=objective.wood&&state.resources.gold>=objective.gold&&state.settlement.troops>=2)break;
@@ -53,11 +58,14 @@ function play(seed,rival,slow=false,lean=false){
    if(state.pendingEncounter)state=fightEncounter(state);
   }
   assert.notEqual(state,before,'completely idle turn');
-  const productive=state.resolvedSites.length>before.resolvedSites.length||
+  const productive=state.resources.wood>before.resources.wood||state.resources.gold>before.resources.gold||state.resolvedSites.length>before.resolvedSites.length||
    state.resolvedEncounters.length>before.resolvedEncounters.length||state.settlement!==before.settlement||
    state.rival?.length<before.rival?.length||state.resources.food>before.resources.food;
-  if(!lean&&before.seen.length>=objective.explored&&(before.resources.wood<objective.wood||before.resources.gold<objective.gold))
-   assert.ok(productive,'waiting for resources on turn '+state.turn+' seed '+seed);
+  if(before.seen.length>=objective.explored&&(before.resources.wood<objective.wood||before.resources.gold<objective.gold))
+   if(!productive){
+    report.waits++;
+    assert.ok(lean&&!market,'waiting for resources on turn '+state.turn+' seed '+seed);
+   }
   state=endTurn(state);
  }
  return state;
@@ -186,4 +194,24 @@ test('paired economic strategies reach resource goals faster with development, e
   assert.equal(built.idle,0);
   t.diagnostic(JSON.stringify({seed,rival,unbuilt,built}));
  }
+});
+
+test('market removes late resource waits on paired direct routes',t=>{
+ let waits=0,saved=0,inRange=0;
+ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){
+  const control={waits:0,trades:0},active={waits:0,trades:0};
+  const baseline=play(seed,rival,false,true,control);
+  const result=play(seed,rival,false,true,active,true);
+  t.diagnostic(JSON.stringify({seed,rival,control,active,before:baseline.turn-1,after:result.turn-1}));
+  assert.equal(result.status,'victory');
+  assert.equal(active.waits,0);
+  assert.ok(result.turn<=baseline.turn);
+  assert.deepEqual(decodeSave(encodeSave(result)),result);
+  if(result.turn-1>=35&&result.turn-1<=50)inRange++;
+  waits+=control.waits;
+  saved+=baseline.turn-result.turn;
+ }
+ assert.ok(inRange>=10);
+ assert.equal(waits,5);
+ assert.ok(saved>0);
 });

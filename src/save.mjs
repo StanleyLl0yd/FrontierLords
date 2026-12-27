@@ -3,7 +3,7 @@ import {MAP_SIZE,CENTER,TURN_LIMIT,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES
 import { encounterAt } from './combat.mjs';
 import {createSites,SITE_REWARDS} from './sites.mjs';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 const MAX_TEXT = 32768;
 const MAX_SAFE_RESOURCE = 10000;

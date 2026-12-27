@@ -1,5 +1,5 @@
 import {BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/rules.mjs';
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,investigateSite} from './src/game.mjs';
+import {marketOffer,trade,TRADE_ACTIONS,newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,investigateSite} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
 import {createSaveSlot} from './save-slot.mjs';
@@ -10,7 +10,7 @@ import {createMapRenderer,drawMarker,drawFutureObject} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 import {availableSite,SITE_REWARDS,SALVAGE} from './src/sites.mjs';
 const el=id=>document.getElementById(id);
-if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')||!el('site-panel')||!el('investigate')||!el('salvage')){
+if(!el('market-info')||el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')||!el('site-panel')||!el('investigate')||!el('salvage')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -42,6 +42,7 @@ function localize(){
 }
 
 const buttons=[...document.querySelectorAll('[data-move]')];
+const tradeButtons=[...document.querySelectorAll('[data-trade]')];
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const upgradeButtons=[...document.querySelectorAll('[data-upgrade]')];
 const slot=createSaveSlot({getStorage:()=>window.localStorage,encode:encodeSave,decode:decodeSave,
@@ -153,6 +154,13 @@ function renderSettlement(){
   b.disabled=buildStructure(state,type)===state;
   el(type+'-reason').textContent=b.disabled?t(blockedReason()||(level>=MAX_BUILDING_LEVEL?'reason.maximum':'reason.resources')):'';
  }
+ el('market-info').textContent=t(marketOffer(state,'foodWood')?'market.rates':'market.locked',TRADE_ACTIONS);
+ for(const b of tradeButtons){
+  const type=b.dataset.trade,offer=marketOffer(state,type);
+  b.hidden=!offer;
+  b.disabled=trade(state,type)===state;
+  b.textContent=offer?t('market.'+type,offer.cost,offer.amount):'';
+ }
  el('recruit').disabled=recruitTroop(state)===state;
  el('recruit-reason').textContent=el('recruit').disabled?t(blockedReason()||(s.buildings.barracks===0?'reason.barracksFirst':s.troops>=TROOPS_PER_BARRACKS*s.buildings.barracks?'reason.barracksFull':'reason.resources')):'';
 }
@@ -231,6 +239,7 @@ el('restart').addEventListener('click',()=>{
 });
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'message.build'));
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'message.upgrade'));
+for(const b of tradeButtons)b.addEventListener('click',()=>apply(trade(state,b.dataset.trade),'market.done'));
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'message.recruit'));
 // Drag/pinch gestures are consumed before considering a movement tap.
 const pointers=new Map();

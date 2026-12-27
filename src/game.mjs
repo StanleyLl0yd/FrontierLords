@@ -146,3 +146,22 @@ export function investigateSite(state,choice='investigate'){
   salvagedSites:choice==='salvage'?[...state.salvagedSites,coordinate]:state.salvagedSites,
   resolvedSites:[...state.resolvedSites,coordinate]};
 }
+
+export const TRADE_ACTIONS=3;
+export function marketOffer(state,type){
+ const {farm,lumberMill}=state.settlement.buildings;
+ if(!farm||!lumberMill)return null;
+ if(type==='woodGold')return {pay:'wood',cost:6,get:'gold',amount:lumberMill>=2?5:3};
+ if(type==='foodWood'||type==='foodGold')
+  return {pay:'food',cost:6,get:type==='foodWood'?'wood':'gold',amount:farm>=2?3:2};
+ return null;
+}
+export function trade(state,type){
+ if(state.status!=='playing'||state.pendingEncounter||state.hero.moves<TRADE_ACTIONS)return state;
+ const offer=marketOffer(state,type);
+ if(!offer)return state;
+ const {pay,cost,get,amount}=offer,r=state.resources;
+ if(r[pay]<cost)return state;
+ return {...state,hero:{...state.hero,moves:state.hero.moves-TRADE_ACTIONS},
+  resources:{...r,[pay]:r[pay]-cost,[get]:r[get]+amount}};
+}
