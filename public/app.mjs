@@ -227,7 +227,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 canvas.addEventListener('pointerdown',e=>{
  if(e.button!==0||!camera)return;
  canvas.focus({preventScroll:true});
- canvas.setPointerCapture(e.pointerId);
+ if(e.pointerType!=='touch'||touchPan)canvas.setPointerCapture(e.pointerId);
  const point={x:e.clientX,y:e.clientY};
  if(!pointers.size){gesture=false;origin=point;}
  else gesture=true;

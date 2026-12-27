@@ -32,7 +32,7 @@ html{scroll-padding-top:10rem}
 
 footer{margin-top:20px;color:#bfc8b8;font-size:.875rem}footer a{color:#e4c88c}footer a:focus-visible{outline:3px solid #e4c88c;outline-offset:3px}
 
-#map-viewport{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border:2px solid #8b7955;background:#252b29;touch-action:pan-y}
+#map-viewport{position:relative;width:100%;aspect-ratio:1;overflow:hidden;overflow:clip;border:2px solid #8b7955;background:#252b29;touch-action:pan-y}
 #map-viewport:focus-within{outline:3px solid #e4c88c;outline-offset:3px}
 #map{position:absolute;max-width:none;border:0;touch-action:pan-y;cursor:grab;outline:none}
 #map:active{cursor:grabbing}

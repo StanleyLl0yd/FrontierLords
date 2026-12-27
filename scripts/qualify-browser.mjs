@@ -92,8 +92,14 @@ try{
    const mapPoint=()=>evaluate("(()=>{const v=document.querySelector('#map-viewport');v.scrollIntoView({block:'center'});const r=v.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,scroll:scrollY}})()");
    const pagePoint=await mapPoint();
    assert.equal(await evaluate("getComputedStyle(document.querySelector('#map')).touchAction"),'pan-y');
-   await cdp('Input.synthesizeScrollGesture',{x:Math.round(pagePoint.x),y:Math.round(pagePoint.y),yDistance:-130,speed:500,gestureSourceType:'touch'});
-   await eventually(()=>evaluate('scrollY>'+pagePoint.scroll),100,'touch page scroll over map');
+   assert.equal(await evaluate("document.elementFromPoint("+pagePoint.x+","+pagePoint.y+").id"),'map');
+   await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:pagePoint.x,y:pagePoint.y}]});
+   for(let dy=20;dy<=140;dy+=20){
+    await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pagePoint.x,y:pagePoint.y-dy}]});
+    await delay(35);
+   }
+   await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await eventually(()=>evaluate('scrollY>'+pagePoint.scroll),100,'touch page scroll over map').catch(async e=>{console.log('Touch scroll diagnostic:',pagePoint,await evaluate("({scroll:scrollY,viewportScroll:document.querySelector('#map-viewport').scrollTop,hit:document.elementFromPoint("+pagePoint.x+","+pagePoint.y+")?.id})"));throw e;});
    assert.deepEqual(await camera(),first);
    assert.equal(await evaluate("document.querySelector('#map-touch-mode').getAttribute('aria-pressed')"),'false');
    await evaluate("document.querySelector('#map-touch-mode').click();true");
