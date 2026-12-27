@@ -80,3 +80,10 @@ test('clustered terrain is seeded, varied, coherent and has a safe starting area
  assert.notDeepEqual(createClusteredMap(21,21,42),createClusteredMap(21,21,43));
  assert.throws(()=>createClusteredMap(21,21,-1),RangeError);
 });
+
+test('clustered seed rejection follows the active exploration target',()=>{
+ const map=createClusteredMap(21,21,126);
+ assert.equal(maxRevealedTiles(map),126);
+ assert.equal(isPlayableMap(map,120),true);
+ assert.equal(isPlayableMap(map,150),false);
+});

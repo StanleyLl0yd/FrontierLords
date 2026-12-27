@@ -23,3 +23,12 @@ Navigation: pan and zoom, center on hero, minimap with viewport indication; supp
 Implementation: retain native Canvas, ES modules and CSS; layered terrain, original sprites and overlays; cache static artwork where useful. No backend, runtime dependencies, external asset requests, telemetry or paid infrastructure. Include new assets in deterministic Pages packaging and content revision.
 
 Acceptance: visually recognizable standalone fantasy strategy rather than prototype; consistent art across terrain and objects; both modes playable on desktop and physical smartphone, including camera/minimap; target 30–60 minute sessions; legacy saves restore unchanged; deterministic tests, generation/reachability checks, fog and input regression tests, browser qualification and full repository security/quality audit pass. Owner visual and gameplay acceptance before release. Dedicated screen-reader acceptance remains out of scope; retain keyboard controls and text fallback.
+
+
+## 1.1.0 living world (next milestone)
+
+Add deterministic exploration sites to new worlds only: caves (guarded by existing combat), treasure (gold), ruins (experience), and mines (a one-time resource haul; ongoing production and trade remain 1.2.0). Use distinct, reachable land cells outside the settlement and its immediate reveal area. The existing original site sprites identify discovered, unresolved sites; hidden sites never affect fog or minimap pixels. Resolved sites are clearly marked or removed.
+
+A hero on a site can explicitly investigate it for one action after any encounter is resolved. Display the reward or risk before the action; caves require defeating their guard, and retreat remains possible. Resolve each site once, report the outcome as a localized exploration event, and preserve the result across reloads. Sites add decisions but do not replace the required buildings, troops, or upgrades. Retain the current core goals and map size. No new resource, backend or network request.
+
+Acceptance: new save versions freeze the generation and site rules; every v1–v9 save loads with identical rules, map and progress and no retroactive sites. Deterministic fixtures cover all four site types, reachable distinct placement, hidden and resolved state, legal action costs, cave retreat/combat, one-time rewards, round-trip saves and corrupted site lists, both scenario wins and no-build failure. Qualify actual Canvas/minimap fog, English/Russian controls and text fallback, mouse/touch interaction and phone/desktop screenshots; retain the full existing test suite.
