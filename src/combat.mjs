@@ -64,7 +64,7 @@ export function resolveCombat(input) {
   const playerStrength = 2 * level + 2 * troops + command;
   const victory = playerStrength >= enemyStrength;
   const troopLosses = victory
-    ? Math.min(troops, Math.floor(enemyStrength / 4))
+    ? Math.min(troops, Math.floor(Math.max(0,enemyStrength-command) / 4))
     : Math.min(troops, Math.ceil(enemyStrength / 3));
 
   return { victory, troopLosses, playerStrength };

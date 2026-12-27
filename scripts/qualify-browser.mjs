@@ -214,6 +214,7 @@ try{
  assert.ok((await evaluate("document.querySelector('#gold-flow').textContent")).startsWith('+2'));
  await evaluate("document.querySelector('#language').value='ru';document.querySelector('#language').dispatchEvent(new Event('change'));true");
  assert.ok((await evaluate("document.querySelector('#site-info').textContent")).includes('Сокровище'));
+ assert.ok((await evaluate("document.querySelector('#salvage').textContent")).includes('10 дерева'));
  const siteBefore=JSON.parse((await inspect()).raw);
  const sitePixels=()=>evaluate("(()=>{const d=document.querySelector('#map').getContext('2d').getImageData("+siteX*50+","+siteY*50+",50,50).data;let h=2166136261;for(const x of d)h=Math.imul(h^x,16777619);return h>>>0;})()");
  const beforePixels=await sitePixels();
@@ -227,6 +228,13 @@ try{
  assert.deepEqual(JSON.parse((await inspect()).raw),collected);
  assert.equal(await evaluate("document.querySelector('#investigate').disabled"),true);
  await evaluate("document.querySelector('#language').value='en';document.querySelector('#language').dispatchEvent(new Event('change'));true");
+ await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(encodeSave(siteState))+");true");
+ await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+ await evaluate("document.querySelector('#salvage').click();true");
+ const taken=JSON.parse((await inspect()).raw);
+ assert.deepEqual(taken.state.salvagedSites,[siteKey]);assert.equal(taken.state.resources.wood,siteState.resources.wood+10);
+ assert.equal(taken.state.resources.gold,siteState.resources.gold);
+ assert.equal(await evaluate("document.querySelector('#investigate').disabled"),true);
  console.log('PASS site discovery, localized reward, actual Canvas removal and save restore');
  for(const bad of ['broken-save',JSON.stringify({...collected,version:SAVE_VERSION-1})]){
   await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(bad)+");true");

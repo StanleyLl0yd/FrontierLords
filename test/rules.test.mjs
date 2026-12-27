@@ -6,8 +6,8 @@ import {newGame} from '../src/game.mjs';
 import {encodeSave,decodeSave} from '../src/save.mjs';
 import {translate} from '../public/i18n.mjs';
 test('current world rules and both modes agree',()=>{
- assert.deepEqual([MAP_SIZE,CENTER,TURN_LIMIT,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,HERO_MAX_LEVEL,XP_PER_LEVEL,MAX_ENCOUNTER_XP],[21,10,60,60,16,3,3,3,3,5,5,5]);
- assert.deepEqual(OBJECTIVE,{explored:150,wood:60,gold:30,buildings:1,troops:2,upgrades:2});
+ assert.deepEqual([MAP_SIZE,CENTER,TURN_LIMIT,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,HERO_MAX_LEVEL,XP_PER_LEVEL,MAX_ENCOUNTER_XP],[21,10,50,62,16,3,3,3,3,5,5,5]);
+ assert.deepEqual(OBJECTIVE,{explored:225,wood:130,gold:180,buildings:1,troops:2,upgrades:2});
  assert.deepEqual(BUILD_COSTS,{farm:{wood:5,gold:2},lumberMill:{wood:4,gold:3},barracks:{wood:8,gold:5}});
  assert.deepEqual(RECRUIT_COST,{food:2,gold:2});
  for(const rival of [false,true]){
@@ -18,7 +18,7 @@ test('current world rules and both modes agree',()=>{
  }
 });
 test('localized objective and cost labels use rule values and stable keys',()=>{
- assert.equal(translate('en','objective.progress',9,OBJECTIVE.explored,8,OBJECTIVE.wood,4,OBJECTIVE.gold),'Explored 9/150 · Wood 8/60 · Gold 4/30');
+ assert.equal(translate('en','objective.progress',9,OBJECTIVE.explored,8,OBJECTIVE.wood,4,OBJECTIVE.gold),'Explored 9/225 · Wood 8/130 · Gold 4/180');
  assert.equal(translate('ru','build.farm',BUILD_COSTS.farm.wood,BUILD_COSTS.farm.gold),'Построить ферму (5 дерева, 2 золота)');
  assert.equal(translate('en','orders.north'),'North');
  assert.equal(translate('ru','orders.north'),'Север');

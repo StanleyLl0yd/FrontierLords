@@ -1,5 +1,13 @@
 # FrontierLords repository qualification
 
+## Current-format and pacing checks (incremental)
+
+The owner retired old formats. #62 removed compatibility tests and consolidated both modes. Current v13 adds irreversible site reward choices. Older audit entries describe historical builds only.
+
+On six fixed seeds in both modes, the standard developed route won in 36–48 turns. A site-seeking route with a second mill won in 33–46 turns (11/12 in target), with no full idle turns or resource-only stalls after exploration. Mere movement does not count as economic progress for this check. Command-focused slow play includes both timeout and rival losses. These are deterministic simulations with map knowledge, not real session durations. Raising resource targets alone caused waiting in experiments, so movement now reflects terrain and salvage competes with the normal site reward.
+
+Paired runs without site rewards still hit the 60 wood / 30 gold benchmark on turn 20 versus 26. Without buildings the final resource target is unreachable by passive wood production alone. In Rival seed 0, chasing every claim missed the deadline (213/225) despite sufficient resources. This loss remains a regression case. Both paired strategies now start defending at 35 claims. Independent full-tree audit and physical playtests remain pending.
+
 ## Incremental qualification of 1.1.0 (2026-12-27)
 
 - Gold income in new v10/v11 worlds is 1 plus total building levels. Twelve paired runs (six identical seeds, both modes, no site rewards, independent of mandatory building checks): wood/gold goals reached on turn 26 without building versus turn 20 with development in all twelve; exploration plus resources on turns 26–27 versus 20–21. Neither strategy logged completely idle or gold-only idle turns; simulated strategies use full map knowledge. Twelve legal developed runs with sites won on turns 19–24. Human duration and economic pacing remain subject to playtest.

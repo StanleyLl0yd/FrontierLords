@@ -1,7 +1,7 @@
 import { createClusteredMap } from './map.mjs';
 import { resolveProduction } from './economy.mjs';
 import { encounterAt, resolveCombat } from './combat.mjs';
-import {createSites,availableSite,SITE_REWARDS} from './sites.mjs';
+import {createSites,availableSite,SITE_REWARDS,SALVAGE} from './sites.mjs';
 
 import { createSettlement, build, recruit, settlementProduction, settlementUpkeep } from './settlement.mjs';
 
@@ -26,7 +26,7 @@ export function newGame(seed=42, rival=false) {
   const x=CENTER,y=CENTER;
   return {seed,map,turn:1,hero:{x,y,moves:BASE_MOVES,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
-    pendingEncounter:null,resolvedEncounters:[],status:'playing',sites:createSites(map,seed),resolvedSites:[],...(rival?{rival:[]}: {})};
+    pendingEncounter:null,resolvedEncounters:[],status:'playing',sites:createSites(map,seed),resolvedSites:[],salvagedSites:[],...(rival?{rival:[]}: {})};
 }
 export function moveHero(state,dx,dy) {
   if (state.status !== 'playing' || state.pendingEncounter || !Number.isInteger(dx) || !Number.isInteger(dy) ||
@@ -35,7 +35,7 @@ export function moveHero(state,dx,dy) {
   if (!inside(state.map,x,y) || state.map[y][x]==='water') return state;
   const seen=reveal(state.map,state.seen,x,y);
   const size=mapSize(state);
-  const next={...state,hero:{...state.hero,x,y,moves:state.hero.moves-1},seen};
+  const next={...state,hero:{...state.hero,x,y,moves:Math.max(0,state.hero.moves-(state.map[y][x]==='plains'?1:2))},seen};
   if (!state.resolvedEncounters.includes(key(x,y))) {
     const encounter=encounterAt(state.seed,x,y,size);
     if (encounter) return {...next,pendingEncounter:{...encounter,x,y,fromX:state.hero.x,fromY:state.hero.y}};
@@ -133,14 +133,16 @@ export function retreatEncounter(state) {
   const {fromX,fromY}=state.pendingEncounter;
   return {...state,hero:{...state.hero,x:fromX,y:fromY,moves:0},pendingEncounter:null};
 }
-export function investigateSite(state){
+export function investigateSite(state,choice='investigate'){
+ if(choice!=='investigate'&&choice!=='salvage')return state;
  if(state.status!=='playing'||state.pendingEncounter||state.hero.moves===0)return state;
  const kind=availableSite(state);
  if(!kind)return state;
  const coordinate=key(state.hero.x,state.hero.y);
  if(encounterAt(state.seed,state.hero.x,state.hero.y,mapSize(state))&&!state.resolvedEncounters.includes(coordinate))return state;
- const reward=SITE_REWARDS[kind],experience=state.hero.experience+reward.experience;
+ const reward=choice==='salvage'?SALVAGE:SITE_REWARDS[kind],experience=state.hero.experience+reward.experience;
  return {...state,hero:{...state.hero,moves:state.hero.moves-1,experience,level:levelForExperience(experience)},
   resources:{...state.resources,gold:state.resources.gold+reward.gold,wood:state.resources.wood+reward.wood},
+  salvagedSites:choice==='salvage'?[...state.salvagedSites,coordinate]:state.salvagedSites,
   resolvedSites:[...state.resolvedSites,coordinate]};
 }

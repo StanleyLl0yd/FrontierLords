@@ -76,7 +76,7 @@ test('rejects malformed, oversized, unsupported and structurally invalid input',
  const base=JSON.parse(encodeSave(newGame()));
  const edits=[
   a=>a.version=2,a=>a.extra=true,a=>a.state.map=[],
-  a=>a.state.seed=-1,a=>a.state.turn=61,a=>a.state.turn=1.5,
+  a=>a.state.seed=-1,a=>a.state.turn=51,a=>a.state.turn=1.5,
   a=>a.state.status='won',a=>a.state.hero.x=21,a=>a.state.hero.moves=4,
   a=>a.state.hero.upgrades.command=1,a=>a.state.hero.experience=5,
   a=>a.state.hero.level=2,a=>a.state.settlement.x=4,
@@ -154,7 +154,7 @@ test('victory requires development in both modes',()=>{
  for(const rival of [false,true]){
   const state=newGame(42,rival);
   const a=JSON.parse(encodeSave(state));
-  a.state.turn=2;a.state.status='victory';a.state.resources={food:20,wood:60,gold:30};
+  a.state.turn=2;a.state.status='victory';a.state.resources={food:20,wood:130,gold:180};
   a.state.seen=state.map.flatMap((row,y)=>row.map((_,x)=>key(x,y)));
   assert.throws(()=>decodeSave(JSON.stringify(a)));
 

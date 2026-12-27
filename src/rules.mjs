@@ -1,9 +1,9 @@
 export const MAP_SIZE=21;
 export const CENTER=Math.floor(MAP_SIZE/2);
-export const TURN_LIMIT=60;
-export const RIVAL_GOAL=60;
+export const TURN_LIMIT=50;
+export const RIVAL_GOAL=62;
 export const RIVAL_ACCELERATION_TURN=16;
-export const OBJECTIVE=Object.freeze({explored:150,wood:60,gold:30,buildings:1,troops:2,upgrades:2});
+export const OBJECTIVE=Object.freeze({explored:225,wood:130,gold:180,buildings:1,troops:2,upgrades:2});
 export const BASE_MOVES=3;
 export const GATHER_FOOD=3;
 export const HERO_MAX_LEVEL=5;

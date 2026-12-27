@@ -25,7 +25,7 @@ test('new sites are deterministic, distinct, reachable and outside the initial r
  for(let seed=0;seed<256;seed++){
   const s=newGame(seed),sites=s.sites;
   assert.deepEqual(sites,createSites(s.map,seed));
-  if(isPlayableMap(s.map,150))for(const kind of Object.keys(SITE_REWARDS))assert.ok(Object.values(sites).includes(kind),'seed '+seed+' '+kind);
+  if(isPlayableMap(s.map))for(const kind of Object.keys(SITE_REWARDS))assert.ok(Object.values(sites).includes(kind),'seed '+seed+' '+kind);
   const c=s.hero.x,queue=[[c,c]],reach=new Set([key(c,c)]);
   for(let i=0;i<queue.length;i++)for(const [dx,dy] of directions){
    const x=queue[i][0]+dx,y=queue[i][1]+dy,k=key(x,y);
@@ -50,13 +50,22 @@ test('each site consumes one action, rewards once, persists, and caves require c
    s=round(moveHero(endTurn(retreat),dx,dy));assert.ok(s.pendingEncounter);
    s=round(fightEncounter(s));assert.equal(s.status,'playing');
   }else assert.equal(s.pendingEncounter,null);
+  const salvaged=round(investigateSite(s,'salvage'));
+  assert.equal(salvaged.resources.wood,s.resources.wood+10);
+  assert.equal(salvaged.resources.gold,s.resources.gold);
+  assert.equal(salvaged.hero.experience,s.hero.experience);
+  assert.equal(salvaged.hero.moves,s.hero.moves-1);
+  assert.equal(investigateSite(salvaged),salvaged);
+  assert.equal(investigateSite(s,'invalid'),s);
+  const forged=JSON.parse(encodeSave(salvaged));forged.state.resolvedSites=[];
+  assert.throws(()=>decodeSave(JSON.stringify(forged)));
   const reward=SITE_REWARDS[kind],next=round(investigateSite(s));
   assert.notEqual(next,s);
   assert.equal(next.hero.moves,s.hero.moves-1);assert.equal(next.hero.experience,s.hero.experience+reward.experience);
   assert.equal(next.hero.level,levelForExperience(next.hero.experience));
   assert.equal(next.resources.gold,s.resources.gold+reward.gold);assert.equal(next.resources.wood,s.resources.wood+reward.wood);
   assert.deepEqual(next.resolvedSites,[coordinate]);assert.deepEqual(s.resolvedSites,[]);
-  assert.equal(availableSite(next),null);assert.equal(investigateSite(next),next);
+  assert.equal(investigateSite(next,'salvage'),next);assert.equal(availableSite(next),null);assert.equal(investigateSite(next),next);
   assert.equal(investigateSite({...s,hero:{...s.hero,moves:0}}).hero.moves,0);
   assert.equal(investigateSite({...s,status:'defeat'}).status,'defeat');
  }

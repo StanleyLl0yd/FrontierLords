@@ -3,7 +3,7 @@ import {MAP_SIZE,CENTER,TURN_LIMIT,RIVAL_GOAL,RIVAL_ACCELERATION_TURN,BASE_MOVES
 import { encounterAt } from './combat.mjs';
 import {createSites,SITE_REWARDS} from './sites.mjs';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 const MAX_TEXT = 32768;
 const MAX_SAFE_RESOURCE = 10000;
@@ -100,7 +100,7 @@ function requireReveal(seen, x, y, maxCell) {
 function normalizeState(raw, gameInput, rivalMode) {
   const mapSize=MAP_SIZE, maxCell=MAP_SIZE-1, center=CENTER;
   const turnLimit=TURN_LIMIT, rivalGoal=RIVAL_GOAL, rivalAcceleration=RIVAL_ACCELERATION_TURN;
-  exact(raw, [...(gameInput ? GAME_KEYS : STATE_KEYS), 'resolvedSites', ...(gameInput?['sites']:[]), ...(rivalMode ? ['rival'] : [])]);
+  exact(raw, [...(gameInput ? GAME_KEYS : STATE_KEYS), 'resolvedSites', 'salvagedSites', ...(gameInput?['sites']:[]), ...(rivalMode ? ['rival'] : [])]);
 
   const seed = raw.seed;
   if (!isIntegerIn(seed, 0, MAX_SEED)) invalid();
@@ -137,10 +137,12 @@ function normalizeState(raw, gameInput, rivalMode) {
     for(const [coordinate,kind] of Object.entries(sites))if(raw.sites[coordinate]!==kind)invalid();
   }
   const visited=parseCoordinateList(raw.resolvedSites,maxCell);
+  const salvage=parseCoordinateList(raw.salvagedSites,maxCell);
+  for(const k of salvage.set)if(!visited.set.has(k))invalid();
   for(const tile of visited.items){
     if(!seen.set.has(tile.text)||!Object.hasOwn(sites,tile.text))invalid();
     if(encounterAt(seed,tile.x,tile.y,mapSize)&&!resolved.set.has(tile.text))invalid();
-    experience+=SITE_REWARDS[sites[tile.text]].experience;
+    if(!salvage.set.has(tile.text))experience+=SITE_REWARDS[sites[tile.text]].experience;
   }
   const resolvedSites=visited.items.map(tile=>tile.text);
   if (hero.experience !== experience) invalid();
@@ -208,7 +210,7 @@ function normalizeState(raw, gameInput, rivalMode) {
     pendingEncounter,
     resolvedEncounters: resolved.items.map((tile) => tile.text),
     status,
-    sites, resolvedSites,
+    sites, resolvedSites, salvagedSites:[...salvage.set],
     ...(rivalMode ? { rival } : {})
   };
 }
@@ -263,6 +265,7 @@ function projectSave(state) {
       resolvedEncounters: state.resolvedEncounters.slice(),
       status: state.status,
       resolvedSites:state.resolvedSites.slice(),
+      salvagedSites:state.salvagedSites.slice(),
       ...(state.rival ? { rival: state.rival.slice() } : {})
     }
   };
