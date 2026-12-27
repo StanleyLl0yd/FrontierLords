@@ -7,7 +7,8 @@ export function createSaveSlot({getStorage,encode,decode,confirmReplace}){
    try{
     lastRaw=getStorage().getItem(KEY);
     if(lastRaw===null)return {state:null,status:'empty'};
-    return {state:decode(lastRaw),status:'restored'};
+    try{return {state:decode(lastRaw),status:'restored'};}
+    catch{return {state:null,status:'reset'};}
    }catch{
     blocked=true;
     return {state:null,status:'unreadable'};

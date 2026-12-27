@@ -1,4 +1,4 @@
-import {MAX_SEED,HERO_MAX_LEVEL,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_ENCOUNTER_XP,centerForSize} from './rules.mjs';
+import {MAP_SIZE,MAX_SEED,HERO_MAX_LEVEL,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_ENCOUNTER_XP,centerForSize} from './rules.mjs';
 
 function assertIntegerInRange(value, min, max, name) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
@@ -27,7 +27,7 @@ function deriveStat(hash, salt) {
   return mix32((hash ^ salt) >>> 0);
 }
 
-export function encounterAt(seed, x, y, size = 11) {
+export function encounterAt(seed, x, y, size = MAP_SIZE) {
   if (!Number.isInteger(size) || size < 3 || size > 64) throw new RangeError('size must be a valid map dimension');
   const center = centerForSize(size);
   assertIntegerInRange(seed, 0, MAX_SEED, 'seed');

@@ -15,15 +15,14 @@ test('slot saves and restores without overwriting on startup',()=>{
  const second=slot(storage);
  assert.deepEqual(second.restore(),{state:{turn:2},status:'restored'});
 });
-test('unreadable save is protected unless replacement explicitly confirmed',()=>{
- const storage=memory('bad'),first=slot(storage);
- assert.equal(first.restore().status,'unreadable');
- assert.equal(first.save({turn:2}),'paused');
- assert.equal(first.save({turn:2},true),'cancelled');
- assert.equal(storage.raw(),'bad');
- const second=slot(storage,()=>true);second.restore();
- assert.equal(second.save({turn:2},true),'saved');
- assert.deepEqual(JSON.parse(storage.raw()),{turn:2});
+test('invalid data is replaced unless another tab changed it',()=>{
+ for(const concurrent of [false,true]){
+  const storage=memory('bad'),first=slot(storage);
+  assert.deepEqual(first.restore(),{state:null,status:'reset'});
+  if(concurrent)storage.setItem('', '{"turn":7}');
+  assert.equal(first.save({turn:2}),concurrent?'conflict':'saved');
+  assert.equal(JSON.parse(storage.raw()).turn,concurrent?7:2);
+ }
 });
 test('stale tab does not automatically overwrite a newer save',()=>{
  const storage=memory(),a=slot(storage),b=slot(storage);
@@ -45,6 +44,7 @@ test('storage access and write failures are nonfatal and old data survives',()=>
  const denied=createSaveSlot({getStorage:()=>{throw Error('denied')},encode:JSON.stringify,
   decode:JSON.parse,confirmReplace:()=>true});
  assert.equal(denied.restore().status,'unreadable');
+ assert.equal(denied.save({}),'paused');
  assert.equal(denied.save({},true),'failed');
  const storage=memory('{"turn":2}'),s=slot({...storage,setItem(){throw Error('quota')}});
  s.restore();assert.equal(s.save({turn:3}),'failed');

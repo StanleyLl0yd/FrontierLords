@@ -1,4 +1,4 @@
-import {BASE_MOVES,GATHER_FOOD,LIVING_PROFILE,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,turnLimitForSize,objectiveForProfile,rivalGoalForSize,rivalAccelerationForSize} from './src/rules.mjs';
+import {BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,TURN_LIMIT,OBJECTIVE,RIVAL_GOAL,RIVAL_ACCELERATION_TURN} from './src/rules.mjs';
 import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,investigateSite} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
@@ -50,7 +50,7 @@ const restored=slot.restore();
 function randomGame(rival=false){
  for(let attempt=0;attempt<256;attempt+=1){
   const state=newGame(crypto.getRandomValues(new Uint32Array(1))[0],rival);
-  if(isPlayableMap(state.map,objectiveForProfile(state.map.length,state.profile).explored)&&(!state.sites||Object.keys(SITE_REWARDS).every(kind=>Object.values(state.sites).includes(kind))))return state;
+  if(isPlayableMap(state.map,OBJECTIVE.explored)&&Object.keys(SITE_REWARDS).every(kind=>Object.values(state.sites).includes(kind)))return state;
  }
  throw new Error('unable to generate a playable random map');
 }
@@ -61,6 +61,7 @@ el('scenario-mode').value=state.rival?'rival':'classic';
 const saveMessages={
  empty:'save.empty',
  restored:'save.restored',
+ reset:'save.reset',
  unreadable:'save.unreadable',
  conflict:'save.conflict',
  saved:'save.saved',
@@ -127,7 +128,7 @@ function renderMap(state,seen){
  }
 }
 function renderSettlement(){
- const s=state.settlement,p=settlementProduction(s,state.profile),u=settlementUpkeep(s);
+ const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
  for(const type of ['food','wood','gold']){
   el(type+'-stock').textContent=state.resources[type];
   el(type+'-flow').textContent=t('hud.flow',p[type],u[type]);
@@ -135,20 +136,19 @@ function renderSettlement(){
  const shortage=state.status==='playing'&&state.resources.food+p.food-u.food<=0;
  el('food-card').classList.toggle('shortage',shortage);
  el('food-warning').textContent=shortage?t('hud.shortage'):'';
- const turnLimit=turnLimitForSize(state.map.length);
+ const turnLimit=TURN_LIMIT;
  el('turn-stock').textContent=Math.min(state.turn,turnLimit)+'/'+turnLimit;
  el('map-seed-display').textContent=t('hud.map',state.seed);
- const objective=objectiveForProfile(state.map.length,state.profile);
+ const objective=OBJECTIVE;
  el('objective-progress').textContent=t('objective.progress',state.seen.length,objective.explored,state.resources.wood,objective.wood,state.resources.gold,objective.gold);
  el('objective-description').textContent=t('objective.description',objective.explored,objective.wood,objective.gold,turnLimit);
- const development=el('objective-development');development.hidden=objective.buildings===undefined;
- if(!development.hidden)development.textContent=t('objective.development',s.buildings.farm,objective.buildings,s.buildings.lumberMill,s.buildings.barracks,s.troops,objective.troops,state.hero.upgrades.command+state.hero.upgrades.scout,objective.upgrades);
+ const development=el('objective-development');development.hidden=false;development.textContent=t('objective.development',s.buildings.farm,objective.buildings,s.buildings.lumberMill,s.buildings.barracks,s.troops,objective.troops,state.hero.upgrades.command+state.hero.upgrades.scout,objective.upgrades);
  el('gather').textContent=t('orders.gather',GATHER_FOOD);
  el('recruit').textContent=t('recruit.action',RECRUIT_COST.food,RECRUIT_COST.gold);
  el('troops').textContent=t('settlement.troops',s.troops,TROOPS_PER_BARRACKS*s.buildings.barracks);
  for(const b of buildButtons){
   const type=b.dataset.build,level=s.buildings[type];
-  el(type+'-level').textContent=t('building.level',level,MAX_BUILDING_LEVEL)+(state.profile===LIVING_PROFILE?' · '+t('building.goldIncome',level):'');
+  el(type+'-level').textContent=t('building.level',level,MAX_BUILDING_LEVEL)+' · '+t('building.goldIncome',level);
   b.textContent=t(level>0?upgradeLabels[type]:buildLabels[type],BUILD_COSTS[type].wood,BUILD_COSTS[type].gold);
   b.disabled=buildStructure(state,type)===state;
   el(type+'-reason').textContent=b.disabled?t(blockedReason()||(level>=MAX_BUILDING_LEVEL?'reason.maximum':'reason.resources')):'';
@@ -160,8 +160,8 @@ function render(){
  const seen=new Set(state.seen);
  renderMap(state,seen);
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
- if(state.rival){const rg=rivalGoalForSize(state.map.length);const ra=rivalAccelerationForSize(state.map.length);el('rival-status').textContent=t('rival.status',state.rival.length,rg,ra);}
- el('site-legend').hidden=!state.sites;
+ if(state.rival){const rg=RIVAL_GOAL;const ra=RIVAL_ACCELERATION_TURN;el('rival-status').textContent=t('rival.status',state.rival.length,rg,ra);}
+ el('site-legend').hidden=false;
  const resolvedSites=new Set(state.resolvedSites??[]);
  const table=el('text-map'),rows=[];
  const head=document.createElement('tr');
@@ -204,7 +204,7 @@ function render(){
  renderSettlement();
 }
 function showMessage(){
- const key=state.status==='victory'?'result.victory':state.status==='defeat'?(state.rival?.length>=rivalGoalForSize(state.map.length)&&state.resources.food>0?'result.rival':'result.defeat'):message;
+ const key=state.status==='victory'?'result.victory':state.status==='defeat'?(state.rival?.length>=RIVAL_GOAL&&state.resources.food>0?'result.rival':'result.defeat'):message;
  el('message').textContent=t(key);
 }
 function apply(next,action){
@@ -303,4 +303,7 @@ el('language').addEventListener('change',()=>{
  localize();showSave();showMessage();render();
 });
 localize();showSave();showMessage();render();
-if(restored.status==='empty')persistSave();
+if(restored.status==='empty'||restored.status==='reset'){
+ persistSave();
+ if(restored.status==='reset'&&saveStatus==='saved'){saveStatus='reset';showSave();}
+}
