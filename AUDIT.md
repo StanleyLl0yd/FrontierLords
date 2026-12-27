@@ -1,12 +1,18 @@
 # FrontierLords repository qualification
 
+## Independent review of #63 and follow-up
+
+A separate reviewer inspected all 60 tracked files of tree `fac002c2` including game, saves, rendering, tests, SVG, packaging, workflows, dependency declarations and documentation. No critical finding. The reviewer did not execute the full suite, inspect external packages or verify live settings or devices. Maintainer verification on #63 included 108 local tests, CI 52126931276, main CI 52127213879 and inspection of desktop and phone Canvas captures. The grid remains visible at shorelines. Owner visual and device checks remain open.
+
+A forged defeat could pass with completed objectives, food remaining and 62 rival claims before the deadline. The follow-up rejects this and tests the same position as victory, invalid defeat and valid starvation. The reviewer also counted five late waits in three Classic games (1, 12345, 4294967295) on the single-mill route. A late wait means exploration is complete, stocks are short and the turn only moves the hero. An experimental late mill upgrade still left waits and pushed some wins below 35 turns. Keep the existing route as a control for active trading in 1.2.0.
+
 ## Current-format and pacing checks (incremental)
 
 The owner retired old formats. #62 removed compatibility tests and consolidated both modes. Current v13 adds irreversible site reward choices. Older audit entries describe historical builds only.
 
 On six fixed seeds in both modes, the standard developed route won in 36–48 turns. A site-seeking route with a second mill won in 33–46 turns (11/12 in target), with no full idle turns or resource-only stalls after exploration. Mere movement does not count as economic progress for this check. Command-focused slow play includes both timeout and rival losses. These are deterministic simulations with map knowledge, not real session durations. Raising resource targets alone caused waiting in experiments, so movement now reflects terrain and salvage competes with the normal site reward.
 
-Paired runs without site rewards still hit the 60 wood / 30 gold benchmark on turn 20 versus 26. Without buildings the final resource target is unreachable by passive wood production alone. In Rival seed 0, chasing every claim missed the deadline (213/225) despite sufficient resources. This loss remains a regression case. Both paired strategies now start defending at 35 claims. Independent full-tree audit and physical playtests remain pending.
+Paired runs without site rewards still hit the 60 wood / 30 gold benchmark on turn 20 versus 26. Without buildings the final resource target is unreachable by passive wood production alone. In Rival seed 0, chasing every claim missed the deadline (213/225) despite sufficient resources. This loss remains a regression case. Both paired strategies now start defending at 35 claims. Physical playtests remain pending.
 
 ## Incremental qualification of 1.1.0 (2026-12-27)
 
