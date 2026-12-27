@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMap, isPlayableMap, maxRevealedTiles } from '../src/map.mjs';
+import { createClusteredMap, createMap, isPlayableMap, maxRevealedTiles } from '../src/map.mjs';
 
 test('rectangular terrain and safe start across dimensions and seeds', () => {
   const allowed = new Set(['plains', 'forest', 'hills', 'water']);
@@ -58,4 +58,25 @@ test('unwinnable random map seed is rejected while known seeds pass', () => {
   for (const seed of [42, 7, 0, 0xffffffff]) {
     assert.equal(isPlayableMap(createMap(11, 11, seed)), true, `seed ${seed}`);
   }
+});
+
+test('clustered terrain is seeded, varied, coherent and has a safe starting area',()=>{
+ let totalSame=0,totalEdges=0,playable=0,allTerrain=0;
+ for(let seed=0;seed<256;seed++){
+  const map=createClusteredMap(21,21,seed);
+  assert.deepEqual(map,createClusteredMap(21,21,seed));
+  assert.equal(map[10][10],'plains');
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])assert.notEqual(map[10+dy][10+dx],'water');
+  if(isPlayableMap(map))playable++;
+  if(new Set(map.flat()).size===4)allTerrain++;
+  for(let y=0;y<21;y++)for(let x=0;x<21;x++)for(const [dx,dy] of [[1,0],[0,1]]){
+   const neighbor=map[y+dy]?.[x+dx];
+   if(neighbor){totalEdges++;if(map[y][x]===neighbor)totalSame++;}
+  }
+ }
+ assert.ok(totalSame/totalEdges>.70,'most neighboring tiles share natural regions');
+ assert.ok(playable>=250,'random seed filter rarely rejects a world');
+ assert.ok(allTerrain>=250,'most worlds include every terrain type');
+ assert.notDeepEqual(createClusteredMap(21,21,42),createClusteredMap(21,21,43));
+ assert.throws(()=>createClusteredMap(21,21,-1),RangeError);
 });

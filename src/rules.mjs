@@ -22,7 +22,8 @@ export const BUILD_COSTS=Object.freeze({
 export const RECRUIT_COST=Object.freeze({food:2,gold:2});
 export const MAX_SEED=0xffffffff;
 
-// 1.0.5 new-game profile (21x21). Legacy v1–v3 remain 11x11.
+// Expanded 21x21 rules are frozen for save v4–v7.
+export const CLUSTERED_PROFILE="clustered";
 export const NEW_MAP_SIZE=21;
 export const NEW_CENTER=Math.floor(NEW_MAP_SIZE/2);
 export const NEW_TURN_LIMIT=60;
