@@ -1,5 +1,25 @@
 # FrontierLords repository qualification
 
+## Full-tree security and quality audit for 1.0.5 (2026-12-27)
+
+Reviewed all 58 tracked files at the integrated PR #58 revision `24b84f725eb762ca7022113da6c897a8db9543558e11ede1ec9f5856d14909ab` (tree `bb02db19d488aca08fb054751a46e5c801abc1c0c11b1c36001085f72343e203`): every runtime/core module, tests, scripts, workflows, package manifests/lock, task, assets, license and documents. This is a repository snapshot review, not an upstream source, infrastructure or historical-commit audit.
+
+| Quality or security issue | Disposition and evidence |
+| --- | --- |
+| Valid fully explored large saves rejected; fog exposed terrain through transparency. | #54 corrected coordinate-list capacity and opaque rendering, including app-path pixel regressions, all versions through v5. CI 52090416904. |
+| Incoherent independently generated terrain. | #55 added deterministic clustered terrain in v6/v7 while retaining v1–v5 generators. 256 sampled maps averaged 80.2% same-type neighbors. CI 52090807309. |
+| Phone tiles too small; camera absent. | #56 added 40 CSS-pixel starting tiles, mouse/touch panning, bounded zoom, hero centering and fog-safe minimap; actual browser touch and keyboard regression. CI 52091236267. |
+| Buildings and upgrades unnecessary to win. | #57 adds v8/v9 goals with buildings, troops and hero upgrades. Twelve developed strategies won in 23–37 turns; all twelve no-building strategies lost. CI 52091643766. |
+| Visual detail and static redraw. | #58 replaces abstract markers with figures, improves textured natural terrain and visible transitions, settlement development and original future-site artwork, caches revealed static terrain. Reviewed Chrome desktop (1280) and phone (390) map screenshot samples in exact-head job 161074572517. CI 52092570833, 123 tests. |
+| Missing current-target random seed rejection regression. | Seed 126 reveals at most 126 cells, so the historical 120 threshold passes but active 150 fails. Added unit regression and controlled entropy rejection in the packaged app browser test; runtime already uses the active target. |
+| Legacy save and rules compatibility. | Differential exercise of 512 seed/mode/profile cases: 47,905 changed states round-tripped, 95,282 legacy state comparisons and 34,616 legacy encoded-byte comparisons matched previous snapshots where the old codec could encode them; 256 terminal runs. Full-map tests cover every shipped version. |
+| Runtime and delivery security. | No external game requests, telemetry, dynamic evaluation or HTML injection observed; restrictive CSP, deterministic allowlisted packaging, strict codec and storage collision checks. Original SVG assets parsed without active/external references. All four existing workflows and lock unchanged; direct action SHA pins, integrity lock, disabled install scripts, bounded owner-gated inference and explicit model retained. Task inactive; no inference/paid requests made in this session. |
+| Governance | Verified active ruleset 30226033 requires current green tests and PR, blocks force-push/deletion, no bypass; solo-owner zero required human reviews remains intentional. PRs #54–#58 merged after exact-head and merge-result success; no direct pushes. |
+
+Residual limits: local saves can be edited and concurrent tab writes are not atomic; same-origin storage is not isolation. Integrity pinning is not an upstream source audit; quota preflight is advisory, not a billing guarantee. No independent provider usage inspection was performed. AGPL-3.0-only unchanged. Actual visual preference, physical mobile/desktop gameplay and 30–60 minute duration are owner acceptance items, not established by automation. No dedicated screen-reader acceptance per owner; keyboard and text fallback retained. No release or tag created. This audit supersedes the older audit for the 1.0.5 implementation; prior release evidence remains historical. Current audit regression and documentation PR require exact-head and merge-result CI before moving to 1.1.0.
+
+---
+
 ## Full-tree audit and remediation for 1.0.0 — 2026-12-23
 
 **Audited source revision:** GitHub `main` at `dcf7ed082e5345a8ff4f0bbdd55899208011122d6b6341599c0b47e670ee69ba` (52 tracked files). The review covered every tracked workflow, document, license, manifest/lock, script, browser/runtime module, game module and test. Two non-overlapping Worker lanes reviewed runtime/data integrity and pipeline/supply chain; Reviewer independently verified the consequential gameplay/data-integrity finding. Findings and fixes were integrated by PR #40 at `f9f1c96d3a6dcccbf717808ab459dea9782a6b7faeae7e62b13090d388dc4450`. PRs #41 and #44 changed documentation only; current `main` is `a3113c2c102004480c3af67e3d1a76e515d67b39147f3db089d0f75b0f653297` and its push CI passed. This audit records the 1.0.0 code line; it does not qualify future 1.0.5 runtime or visual changes. Historical evidence below remains useful for earlier revisions and is superseded where its release status conflicts with this section.

@@ -140,10 +140,10 @@ try{
  const randomFixture=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   // Deterministic, size-independent entropy: every new game draws the next
   // seed from a counter persisted in sessionStorage so it survives page
-  // reloads. The three fixture seeds qualify for the current generator.
+  // reloads. Seed 126 qualifies for the old expanded objective, not 150.
   window.seedDraws=0;
-  let nextSeed=Number(sessionStorage.getItem('fl.nextSeed')||905822282);
-  crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=nextSeed;sessionStorage.setItem('fl.nextSeed',nextSeed+1);nextSeed++;window.seedDraws++;return buffer;};
+  let nextSeed=Number(sessionStorage.getItem('fl.nextSeed')||126);
+  crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=nextSeed;nextSeed=nextSeed===126?905822282:nextSeed+1;sessionStorage.setItem('fl.nextSeed',nextSeed);window.seedDraws++;return buffer;};
   window.confirm=()=>window.restartOk;
  `});
  await viewport(1280,720,false);
@@ -157,7 +157,7 @@ try{
  const initialFog=await fogPixels();
  const miniFog=()=>evaluate("Array.from(document.querySelector('#minimap').getContext('2d').getImageData(0,0,20,20).data)");
  const initialMiniFog=await miniFog();
- assert.equal(initial.editable,false);assert.ok(initial.draws>=1);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
+ assert.equal(initial.editable,false);assert.equal(initial.draws,2);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
  assert.equal(JSON.parse(initial.raw).version,NEW_SAVE_VERSION);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const restored=await inspect();assert.equal(restored.raw,initial.raw);assert.equal(restored.seed,initial.seed);assert.equal(restored.draws,0);
