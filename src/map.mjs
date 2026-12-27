@@ -106,8 +106,8 @@ export function maxRevealedTiles(map) {
   return revealed.size;
 }
 
-export function isPlayableMap(map) {
-  return maxRevealedTiles(map) >= objectiveForSize(map[0].length).explored;
+export function isPlayableMap(map,explored=objectiveForSize(map[0].length).explored) {
+  return maxRevealedTiles(map) >= explored;
 }
 
 // Frozen, seed-based terrain profile for new 21×21 worlds (save v6/v7).

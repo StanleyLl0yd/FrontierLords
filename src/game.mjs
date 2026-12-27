@@ -4,7 +4,7 @@ import { encounterAt, resolveCombat } from './combat.mjs';
 
 import { createSettlement, build, recruit, settlementProduction, settlementUpkeep } from './settlement.mjs';
 
-import {CLUSTERED_PROFILE,NEW_MAP_SIZE,LEGACY_MAP_SIZE,NEW_CENTER,NEW_TURN_LIMIT,NEW_OBJECTIVE,NEW_RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,centerForSize,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize,meetsObjectiveForSize,levelForExperience} from './rules.mjs';
+import {BALANCED_PROFILE,CLUSTERED_PROFILE,NEW_MAP_SIZE,LEGACY_MAP_SIZE,NEW_CENTER,NEW_TURN_LIMIT,NEW_OBJECTIVE,NEW_RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,centerForSize,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize,meetsObjectiveForProfile,levelForExperience} from './rules.mjs';
 export {NEW_RIVAL_GOAL as RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN as RIVAL_ACCELERATION_TURN} from './rules.mjs';
 
 const key = (x,y) => x + ',' + y;
@@ -24,11 +24,11 @@ function reveal(map, seen, x, y) {
 function heroUpgrades(state) {
   return {command:0,scout:0,...state.hero.upgrades};
 }
-export function newGame(seed=42, rival=false, size=NEW_MAP_SIZE, profile=CLUSTERED_PROFILE) {
+export function newGame(seed=42, rival=false, size=NEW_MAP_SIZE, profile=BALANCED_PROFILE) {
   const actualSize=size===LEGACY_MAP_SIZE?LEGACY_MAP_SIZE:NEW_MAP_SIZE;
   if (actualSize===LEGACY_MAP_SIZE) profile=null;
-  if (profile!==null && profile!==CLUSTERED_PROFILE) throw new RangeError("unknown world profile");
-  const map=(profile===CLUSTERED_PROFILE?createClusteredMap:createMap)(actualSize,actualSize,seed);
+  if (profile!==null && profile!==CLUSTERED_PROFILE && profile!==BALANCED_PROFILE) throw new RangeError("unknown world profile");
+  const map=(profile?createClusteredMap:createMap)(actualSize,actualSize,seed);
   const x=centerForSize(actualSize),y=centerForSize(actualSize);
   return {seed,map,turn:1,hero:{x,y,moves:BASE_MOVES,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
@@ -98,7 +98,7 @@ export function endTurn(state) {
   if (state.status!=='playing' || state.pendingEncounter) return state;
   const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
   const size=mapSize(state);
-  const won=meetsObjectiveForSize(size,state.seen.length,resources);
+  const won=meetsObjectiveForProfile(size,state.profile,state.seen.length,resources,state.settlement,state.hero);
   let rival=state.rival && expandRival(state);
   const accel=rivalAcceleration(state);
   const rg=rivalGoal(state);

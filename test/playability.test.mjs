@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buildStructure,recruitTroop,chooseHeroUpgrade,heroUpgradePoints} from '../src/game.mjs';
 
+import {objectiveForProfile} from '../src/rules.mjs';
 import {encounterAt} from '../src/combat.mjs';
 import {encodeSave,decodeSave} from '../src/save.mjs';
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
@@ -21,12 +22,13 @@ function route(state,target){
  }
  return [];
 }
-for(const clustered of [false,true])for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])test('scenario '+seed+' rival='+rival+' clustered='+clustered+' can be won through legal actions',()=>{
- let state=clustered?newGame(seed,rival):newGame(seed,rival,21,null);
+for(const profile of [null,'clustered','balanced'])for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])test('scenario '+seed+' rival='+rival+' profile='+profile+' can be won through legal actions',t=>{
+ let state=newGame(seed,rival,21,profile);
+ const objective=objectiveForProfile(21,profile);
  for(let turn=0;turn<60&&state.status==='playing';turn++){
   if(state.settlement.buildings.farm===0)state=buildStructure(state,'farm');
   if(state.settlement.buildings.barracks===0)state=buildStructure(state,'barracks');
-  if(clustered){
+  if(profile){
    if(state.settlement.buildings.farm<2)state=buildStructure(state,'farm');
    if(state.settlement.buildings.lumberMill===0)state=buildStructure(state,'lumberMill');
    if(state.resources.food>=8&&state.settlement.troops<2)state=recruitTroop(state);
@@ -39,7 +41,7 @@ for(const clustered of [false,true])for(const rival of [false,true])for(const se
    }
    const visibleClaims=new Set((state.rival??[]).filter(k=>state.seen.includes(k)));
    const counter=visibleClaims.size?route(state,visibleClaims):[];
-   if(state.seen.length>=120&&!counter.length)break;
+   if(state.seen.length>=objective.explored&&!counter.length&&(profile!=='balanced'||(state.hero.upgrades.command+state.hero.upgrades.scout>=objective.upgrades&&state.resources.gold>=objective.gold)))break;
    const path=counter.length?counter:route(state);
    if(!path.length)break;
    const next=moveHero(state,...path[0]);
@@ -48,7 +50,8 @@ for(const clustered of [false,true])for(const rival of [false,true])for(const se
   }
   state=endTurn(state);
  }
- assert.equal(state.status,'victory');
+ assert.equal(state.status,'victory',JSON.stringify({turn:state.turn,resources:state.resources,seen:state.seen.length,hero:state.hero,settlement:state.settlement,rival:state.rival?.length}));
+ if(profile==='balanced')t.diagnostic('Victory on turn '+(state.turn-1));
  assert.deepEqual(decodeSave(encodeSave(state)),state);
 });
 test('neglecting food leads to defeat without modifying state',()=>{
@@ -56,4 +59,25 @@ test('neglecting food leads to defeat without modifying state',()=>{
  for(let i=0;i<60&&state.status==='playing';i++)state=endTurn(state);
  assert.equal(state.status,'defeat');
  assert.equal(state.resources.food,0);
+});
+
+test('a no-building strategy cannot win fresh Classic or Rival worlds',()=>{
+ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){
+  let s=newGame(seed,rival);
+  for(let turn=0;turn<60&&s.status==='playing';turn++){
+   if(heroUpgradePoints(s)>0)s=chooseHeroUpgrade(s,'scout');
+   while(s.hero.moves>0){
+    if(s.resources.food<=7){const n=gatherFood(s);if(n!==s){s=n;continue;}}
+    const path=route(s);
+    if(!path.length)break;
+    s=moveHero(s,...path[0]);
+    if(s.pendingEncounter)s=fightEncounter(s);
+   }
+   s=endTurn(s);
+  }
+  assert.equal(s.status,'defeat');
+  assert.deepEqual(s.settlement.buildings,{farm:0,lumberMill:0,barracks:0});
+  assert.equal(s.settlement.troops,0);
+  assert.deepEqual(decodeSave(encodeSave(s)),s);
+ }
 });

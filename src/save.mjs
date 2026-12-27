@@ -1,5 +1,5 @@
 import { createMap, createClusteredMap } from './map.mjs';
-import {CLUSTERED_PROFILE,MAP_SIZE,LEGACY_MAP_SIZE,CENTER,NEW_MAP_SIZE,TURN_LIMIT,NEW_TURN_LIMIT,RIVAL_GOAL,NEW_RIVAL_GOAL,RIVAL_ACCELERATION_TURN,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,HERO_MAX_LEVEL,MAX_ENCOUNTER_XP,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_SEED,meetsObjectiveForSize,levelForExperience,objectiveForSize,turnLimitForSize,rivalGoalForSize,rivalAccelerationForSize,centerForSize} from './rules.mjs';
+import {BALANCED_PROFILE,CLUSTERED_PROFILE,MAP_SIZE,LEGACY_MAP_SIZE,CENTER,NEW_MAP_SIZE,TURN_LIMIT,NEW_TURN_LIMIT,RIVAL_GOAL,NEW_RIVAL_GOAL,RIVAL_ACCELERATION_TURN,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,HERO_MAX_LEVEL,MAX_ENCOUNTER_XP,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,MAX_SEED,meetsObjectiveForProfile,levelForExperience,objectiveForSize,turnLimitForSize,rivalGoalForSize,rivalAccelerationForSize,centerForSize} from './rules.mjs';
 import { encounterAt } from './combat.mjs';
 
 export const SAVE_VERSION = 1;
@@ -7,8 +7,10 @@ const LEGACY_RIVAL_SAVE_VERSION = 2;
 export const RIVAL_SAVE_VERSION = 3;
 export const LARGE_SAVE_VERSION = 4;
 export const LARGE_RIVAL_SAVE_VERSION = 5;
-export const NEW_SAVE_VERSION = 6;
-export const NEW_RIVAL_SAVE_VERSION = 7;
+export const CLUSTERED_SAVE_VERSION = 6;
+export const CLUSTERED_RIVAL_SAVE_VERSION = 7;
+export const NEW_SAVE_VERSION = 8;
+export const NEW_RIVAL_SAVE_VERSION = 9;
 
 const MAX_TEXT = 32768;
 const MAX_SAFE_RESOURCE = 10000;
@@ -48,17 +50,20 @@ function sameMap(actual, expected) {
 }
 
 function mapSizeForVersion(version) {
-  if ([LARGE_SAVE_VERSION,LARGE_RIVAL_SAVE_VERSION,NEW_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION].includes(version)) return NEW_MAP_SIZE;
+  if ([LARGE_SAVE_VERSION,LARGE_RIVAL_SAVE_VERSION,CLUSTERED_SAVE_VERSION,CLUSTERED_RIVAL_SAVE_VERSION,NEW_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION].includes(version)) return NEW_MAP_SIZE;
   return LEGACY_MAP_SIZE;
 }
 function profileForVersion(version) {
-  return version === NEW_SAVE_VERSION || version === NEW_RIVAL_SAVE_VERSION ? CLUSTERED_PROFILE : null;
+  if (version === NEW_SAVE_VERSION || version === NEW_RIVAL_SAVE_VERSION) return BALANCED_PROFILE;
+  if (version === CLUSTERED_SAVE_VERSION || version === CLUSTERED_RIVAL_SAVE_VERSION) return CLUSTERED_PROFILE;
+  return null;
 }
 function versionForState(state, mapSize) {
   const rival = Object.hasOwn(state,'rival');
   if (mapSize === LEGACY_MAP_SIZE) return rival ? RIVAL_SAVE_VERSION : SAVE_VERSION;
   if (mapSize !== NEW_MAP_SIZE) invalid();
-  if (state.profile === CLUSTERED_PROFILE) return rival ? NEW_RIVAL_SAVE_VERSION : NEW_SAVE_VERSION;
+  if (state.profile === BALANCED_PROFILE) return rival ? NEW_RIVAL_SAVE_VERSION : NEW_SAVE_VERSION;
+  if (state.profile === CLUSTERED_PROFILE) return rival ? CLUSTERED_RIVAL_SAVE_VERSION : CLUSTERED_SAVE_VERSION;
   return rival ? LARGE_RIVAL_SAVE_VERSION : LARGE_SAVE_VERSION;
 }
 function centerForVersion(version) { return centerForSize(mapSizeForVersion(version)); }
@@ -135,7 +140,7 @@ function normalizeState(raw, gameInput, rivalMode, legacyRival = false, mapSize 
 
   const seed = raw.seed;
   if (!isIntegerIn(seed, 0, MAX_SEED)) invalid();
-  const map = (profile === CLUSTERED_PROFILE ? createClusteredMap : createMap)(mapSize, mapSize, seed);
+  const map = (profile ? createClusteredMap : createMap)(mapSize, mapSize, seed);
   if (gameInput && !sameMap(raw.map, map)) invalid();
 
   const turn = raw.turn;
@@ -208,12 +213,12 @@ function normalizeState(raw, gameInput, rivalMode, legacyRival = false, mapSize 
   }
   const unresolvedHero = encounterAt(seed, hero.x, hero.y, mapSize) && !resolved.set.has(key(hero.x, hero.y));
   if ((status === 'playing' && !pendingEncounter || status === 'victory') && unresolvedHero) invalid();
-  const objective = objectiveForSize(mapSize);
+  const objectiveMet = meetsObjectiveForProfile(mapSize,profile,seen.set.size,resources,settlement,hero);
   if (status === 'victory') {
-    if (turn < 2 || resources.food <= 0 || !meetsObjectiveForSize(mapSize, seen.set.size, resources)) invalid();
+    if (turn < 2 || resources.food <= 0 || !objectiveMet) invalid();
   } else if (status === 'defeat') {
     if (turn < turnLimit+1 && resources.food > 0 && !unresolvedHero && rival?.length !== rivalGoal) invalid();
-    if (turn === turnLimit+1 && resources.food > 0 && meetsObjectiveForSize(mapSize, seen.set.size, resources)) invalid();
+    if (turn === turnLimit+1 && resources.food > 0 && objectiveMet) invalid();
   }
 
   return {
@@ -306,9 +311,9 @@ export function decodeSave(text) {
     const envelope = JSON.parse(text);
     exact(envelope, ENVELOPE_KEYS);
     const version = envelope.version;
-    const allowed = [SAVE_VERSION, LEGACY_RIVAL_SAVE_VERSION, RIVAL_SAVE_VERSION, LARGE_SAVE_VERSION, LARGE_RIVAL_SAVE_VERSION, NEW_SAVE_VERSION, NEW_RIVAL_SAVE_VERSION];
+    const allowed = [SAVE_VERSION, LEGACY_RIVAL_SAVE_VERSION, RIVAL_SAVE_VERSION, LARGE_SAVE_VERSION, LARGE_RIVAL_SAVE_VERSION, CLUSTERED_SAVE_VERSION, CLUSTERED_RIVAL_SAVE_VERSION, NEW_SAVE_VERSION, NEW_RIVAL_SAVE_VERSION];
     if (!allowed.includes(version)) invalid();
-    const rivalMode = [LEGACY_RIVAL_SAVE_VERSION,RIVAL_SAVE_VERSION,LARGE_RIVAL_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION].includes(version);
+    const rivalMode = [LEGACY_RIVAL_SAVE_VERSION,RIVAL_SAVE_VERSION,LARGE_RIVAL_SAVE_VERSION,CLUSTERED_RIVAL_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION].includes(version);
     const legacyRival = version === LEGACY_RIVAL_SAVE_VERSION;
     const mapSize = mapSizeForVersion(version);
     return normalizeState(envelope.state, false, rivalMode, legacyRival, mapSize, version);
