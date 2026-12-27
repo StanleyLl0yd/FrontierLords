@@ -1,6 +1,7 @@
 import {encounterAt} from './combat.mjs';
 import {centerForSize} from './rules.mjs';
 
+export const SALVAGE=Object.freeze({gold:0,wood:10,experience:0});
 export const SITE_REWARDS=Object.freeze({
  cave:Object.freeze({gold:4,wood:0,experience:0}),
  treasure:Object.freeze({gold:6,wood:0,experience:0}),

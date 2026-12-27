@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,moveHero,gatherFood,endTurn,fightEncounter,retreatEncounter,buildStructure,recruitTroop,chooseHeroUpgrade,heroUpgradePoints,investigateSite} from '../src/game.mjs';
 
-import {OBJECTIVE} from '../src/rules.mjs';
+import {OBJECTIVE,TURN_LIMIT,RIVAL_GOAL} from '../src/rules.mjs';
 import {encounterAt} from '../src/combat.mjs';
 import {encodeSave,decodeSave} from '../src/save.mjs';
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
@@ -22,17 +22,18 @@ function route(state,target){
  }
  return [];
 }
-for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])test('scenario '+seed+' rival='+rival+' can be won through legal actions',t=>{
+function play(seed,rival,slow=false,lean=false){
  let state=newGame(seed,rival);
  const objective=OBJECTIVE;
- for(let turn=0;turn<60&&state.status==='playing';turn++){
+ for(let turn=0;turn<TURN_LIMIT&&state.status==='playing';turn++){
+  const before=state;
   if(state.settlement.buildings.farm===0)state=buildStructure(state,'farm');
   if(state.settlement.buildings.barracks===0)state=buildStructure(state,'barracks');
   {
    if(state.settlement.buildings.farm<2)state=buildStructure(state,'farm');
-   if(state.settlement.buildings.lumberMill===0)state=buildStructure(state,'lumberMill');
+   if(state.settlement.buildings.lumberMill<(slow||lean?1:2))state=buildStructure(state,'lumberMill');
    if(state.resources.food>=8&&state.settlement.troops<2)state=recruitTroop(state);
-   if(heroUpgradePoints(state)>0)state=chooseHeroUpgrade(state,state.hero.upgrades.scout<2?'scout':'command');
+   if(heroUpgradePoints(state)>0)state=chooseHeroUpgrade(state,!slow&&state.hero.upgrades.scout<(rival||lean?2:1)?'scout':'command');
   }
   while(state.hero.moves>0){
    {const next=investigateSite(state);if(next!==state){state=next;continue;}}
@@ -41,23 +42,57 @@ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])te
     if(next!==state){state=next;continue;}
    }
    const visibleClaims=new Set((state.rival??[]).filter(k=>state.seen.includes(k)));
-   const counter=visibleClaims.size?route(state,visibleClaims):[];
-   if(state.seen.length>=objective.explored&&!counter.length&&(!objective.upgrades||(state.hero.upgrades.command+state.hero.upgrades.scout>=objective.upgrades&&state.resources.gold>=objective.gold)))break;
-   const path=counter.length?counter:route(state);
+   const counter=!slow&&visibleClaims.size?route(state,visibleClaims):[];
+   if(state.seen.length>=objective.explored&&state.resources.wood>=objective.wood&&state.resources.gold>=objective.gold&&state.settlement.troops>=2)break;
+   const targets=new Set(Object.keys(state.sites).filter(k=>state.seen.includes(k)&&!state.resolvedSites.includes(k)));
+   const detour=!lean&&targets.size?route(state,targets):[];
+   const path=counter.length?counter:detour.length?detour:route(state);
    if(!path.length)break;
    const next=moveHero(state,...path[0]);
    assert.notEqual(next,state);state=next;
    if(state.pendingEncounter)state=fightEncounter(state);
   }
+  assert.notEqual(state,before,'completely idle turn');
+  const productive=state.resolvedSites.length>before.resolvedSites.length||
+   state.resolvedEncounters.length>before.resolvedEncounters.length||state.settlement!==before.settlement||
+   state.rival?.length<before.rival?.length||state.resources.food>before.resources.food;
+  if(!lean&&before.seen.length>=objective.explored&&(before.resources.wood<objective.wood||before.resources.gold<objective.gold))
+   assert.ok(productive,'waiting for resources on turn '+state.turn+' seed '+seed);
   state=endTurn(state);
  }
+ return state;
+}
+test('slow command-focused expansion can lose to time or rival pressure',()=>{
+ const slow=[42,0,1,7,12345,4294967295].flatMap(seed=>[play(seed,false,true),play(seed,true,true)]);
+ for(const state of slow){
+  assert.ok(state.resources.food>0&&state.seen.length>150);
+  assert.deepEqual(decodeSave(encodeSave(state)),state);
+ }
+ assert.ok(slow.some(s=>!s.rival&&s.status==='defeat'&&s.turn===TURN_LIMIT+1));
+ assert.ok(slow.some(s=>s.rival?.length===RIVAL_GOAL&&s.status==='defeat'&&s.turn<=TURN_LIMIT));
+ assert.ok(slow.some(s=>s.status==='victory'));
+});
+for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295])test('scenario '+seed+' rival='+rival+' can be won through legal actions',t=>{
+ const state=play(seed,rival,false,true);
+ assert.ok(state.turn-1>=35&&state.turn-1<=50,String(state.turn-1));
  assert.equal(state.status,'victory',JSON.stringify({turn:state.turn,resources:state.resources,seen:state.seen.length,hero:state.hero,settlement:state.settlement,rival:state.rival?.length}));
- if(objective.upgrades)t.diagnostic('Victory on turn '+(state.turn-1)+' · sites '+state.resolvedSites.length);
+ t.diagnostic('Victory on turn '+(state.turn-1)+' · sites '+state.resolvedSites.length);
  assert.deepEqual(decodeSave(encodeSave(state)),state);
+});
+test('site-seeking development wins both modes without resource-only waits',t=>{
+ const turns=[];
+ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){
+  const state=play(seed,rival);
+  assert.equal(state.status,'victory');
+  assert.deepEqual(decodeSave(encodeSave(state)),state);
+  turns.push(state.turn-1);
+ }
+ t.diagnostic('Site routes: '+turns.join(', '));
+ assert.ok(turns.filter(n=>n>=35&&n<=50).length>=11);
 });
 test('neglecting food leads to defeat without modifying state',()=>{
  let state=newGame();
- for(let i=0;i<60&&state.status==='playing';i++)state=endTurn(state);
+ for(let i=0;i<TURN_LIMIT&&state.status==='playing';i++)state=endTurn(state);
  assert.equal(state.status,'defeat');
  assert.equal(state.resources.food,0);
 });
@@ -65,7 +100,7 @@ test('neglecting food leads to defeat without modifying state',()=>{
 test('a no-building strategy cannot win fresh Classic or Rival worlds',()=>{
  for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){
   let s=newGame(seed,rival);
-  for(let turn=0;turn<60&&s.status==='playing';turn++){
+  for(let turn=0;turn<TURN_LIMIT&&s.status==='playing';turn++){
    if(heroUpgradePoints(s)>0)s=chooseHeroUpgrade(s,'scout');
    while(s.hero.moves>0){
     if(s.resources.food<=7){const n=gatherFood(s);if(n!==s){s=n;continue;}}
@@ -84,11 +119,8 @@ test('a no-building strategy cannot win fresh Classic or Rival worlds',()=>{
 });
 
 
-test('paired economic strategies reach the resource goals faster with development, independent of site rewards and victory checks',t=>{
- for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){
-  const results=[];
-  for(const develop of [false,true]){
-   let s=newGame(seed,rival),resourceTurn=null,fullTurn=null,idle=0,goldOnly=0;
+function economy(seed,rival,develop,defendAt){
+   let s=newGame(seed,rival),early=null,resourceTurn=null,fullTurn=null,idle=0,goldOnly=0;
    const goal=OBJECTIVE;
    while(s.status==='playing'){
     const before=s;
@@ -98,10 +130,10 @@ test('paired economic strategies reach the resource goals faster with developmen
      if(s.settlement.buildings.barracks<1)s=buildStructure(s,'barracks');
      if(s.resources.food>=8&&s.settlement.troops<2)s=recruitTroop(s);
     }
-    if(heroUpgradePoints(s)>0)s=chooseHeroUpgrade(s,s.hero.upgrades.scout<2?'scout':'command');
+    if(heroUpgradePoints(s)>0)s=chooseHeroUpgrade(s,s.hero.upgrades.scout<3?'scout':'command');
     while(s.hero.moves>0){
      if(s.resources.food<=7){const n=gatherFood(s);if(n!==s){s=n;continue;}}
-     const claims=new Set((s.rival??[]).filter(k=>s.seen.includes(k))),counter=claims.size?route(s,claims):[];
+     const claims=new Set((s.rival??[]).filter(k=>s.seen.includes(k))),counter=s.rival?.length>=defendAt&&claims.size?route(s,claims):[];
      const path=counter.length?counter:route(s);
      if(!path.length)break;
      s=moveHero(s,...path[0]);
@@ -109,19 +141,34 @@ test('paired economic strategies reach the resource goals faster with developmen
     }
     if(s===before){idle++;if(s.seen.length>=goal.explored&&s.resources.wood>=goal.wood&&s.resources.gold<goal.gold)goldOnly++;}
     s=endTurn(s);
+    if(s.resources.food>0&&s.resources.wood>=60&&s.resources.gold>=30)early??=s.turn-1;
     if(s.status!=='defeat'&&s.resources.food>0&&s.resources.wood>=goal.wood&&s.resources.gold>=goal.gold){
      resourceTurn??=s.turn-1;
      if(s.seen.length>=goal.explored){fullTurn=s.turn-1;break;}
     }
    }
-   assert.notEqual(resourceTurn,null);
-   assert.notEqual(fullTurn,null);
    assert.deepEqual(s.resolvedSites,[]);
-   results.push({resourceTurn,fullTurn,idle,goldOnly});
-  }
+   return {early,resourceTurn,fullTurn,idle,goldOnly,status:s.status,seen:s.seen.length,turn:s.turn};
+}
+test('chasing every claim can miss the exploration deadline even with sufficient resources',()=>{
+ const overextended=economy(0,true,true,0);
+ assert.equal(overextended.status,'defeat');
+ assert.equal(overextended.turn,TURN_LIMIT+1);
+ assert.ok(overextended.resourceTurn>0&&overextended.seen<OBJECTIVE.explored);
+});
+test('paired economic strategies reach resource goals faster with development, excluding site rewards and victory checks',t=>{
+ for(const rival of [false,true])for(const seed of [42,0,1,7,12345,4294967295]){
+  const results=[false,true].map(develop=>economy(seed,rival,develop,35));
   const [unbuilt,built]=results;
-  assert.ok(built.resourceTurn<=unbuilt.resourceTurn-3,JSON.stringify({seed,rival,unbuilt,built}));
-  assert.ok(built.fullTurn<unbuilt.fullTurn);
+  assert.ok(built.early>0&&unbuilt.early>0);
+  assert.ok(built.resourceTurn>0&&built.fullTurn>0);
+  assert.equal(unbuilt.resourceTurn,null);
+  assert.equal(unbuilt.fullTurn,null);
+  assert.equal(unbuilt.status,'defeat');
+  assert.ok(built.early<=unbuilt.early-3,JSON.stringify({seed,rival,unbuilt,built}));
+  assert.ok(built.resourceTurn<=TURN_LIMIT-3);
+  assert.ok(built.fullTurn<=TURN_LIMIT);
+  assert.equal(built.idle,0);
   t.diagnostic(JSON.stringify({seed,rival,unbuilt,built}));
  }
 });

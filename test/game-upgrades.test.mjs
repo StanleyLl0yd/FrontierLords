@@ -43,6 +43,14 @@ test('command bonus is shared by preview and actual resolution',()=>{
  assert.equal(chooseHeroUpgrade(untrained,'scout'),untrained);
  assert.equal(retreatEncounter(trained).hero.upgrades.command,1);
 });
+test('command can preserve troops while scouting gives movement instead',()=>{
+ const s=earned(),battle={...s,pendingEncounter:{x:8,y:5,fromX:7,fromY:5,strength:4,rewardGold:3,experience:2}};
+ const command={...battle,hero:{...chooseHeroUpgrade(s,'command').hero,x:8}};
+ const scout={...battle,hero:{...chooseHeroUpgrade(s,'scout').hero,x:8}};
+ assert.equal(predictEncounter(command).troopLosses,0);
+ assert.equal(predictEncounter(scout).troopLosses,1);
+ assert.equal(fightEncounter(command).settlement.troops,fightEncounter(scout).settlement.troops+1);
+});
 test('terminal states and maximum four ranks cannot spend additional points',()=>{
  const s=earned();
  const terminal={...s,status:'victory'};

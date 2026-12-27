@@ -8,9 +8,9 @@ import {mapCanvasSize,CELL_PX,createCamera,centerCamera,resizeCamera,panCamera,z
 import {pointerCell} from './map-input.mjs';
 import {createMapRenderer,drawMarker,drawFutureObject} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
-import {availableSite,SITE_REWARDS} from './src/sites.mjs';
+import {availableSite,SITE_REWARDS,SALVAGE} from './src/sites.mjs';
 const el=id=>document.getElementById(id);
-if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')||!el('site-panel')||!el('investigate')){
+if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')||!el('site-panel')||!el('investigate')||!el('salvage')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -183,7 +183,11 @@ function render(){
  table.replaceChildren(...rows);
  const h=state.hero;
  el('position').textContent=t('hero.position',h.x+1,h.y+1,t('terrain.'+state.map[h.y][h.x]),h.moves,BASE_MOVES+h.upgrades.scout,h.level,h.experience);
- for(const b of buttons)b.disabled=moveHero(state,...b.dataset.move.split(',').map(Number))===state;
+ for(const b of buttons){
+  const next=moveHero(state,...b.dataset.move.split(',').map(Number));
+  b.disabled=next===state;
+  b.textContent=t(b.dataset.text)+(b.disabled?'':' (−'+(h.moves-next.hero.moves)+')');
+ }
  el('gather').disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
  el('end').disabled=state.status!=='playing'||!!state.pendingEncounter;
  el('upgrade-points').textContent=t('hero.points',heroUpgradePoints(state),h.upgrades.command,h.upgrades.scout);
@@ -200,7 +204,8 @@ function render(){
   const reward=SITE_REWARDS[kind];
   el('site-info').textContent=t('site.'+kind)+' · '+t('site.reward.'+kind,reward.gold,reward.wood,reward.experience);
  }
- el('investigate').disabled=investigateSite(state)===state;
+ el('salvage').textContent=t('site.salvage',SALVAGE.wood);
+ el('salvage').disabled=el('investigate').disabled=investigateSite(state)===state;
  renderSettlement();
 }
 function showMessage(){
@@ -215,6 +220,7 @@ function apply(next,action){
 }
 for(const b of buttons)b.addEventListener('click',()=>apply(moveHero(state,...b.dataset.move.split(',').map(Number)),'message.moved'));
 el('investigate').addEventListener('click',()=>{const kind=availableSite(state);if(kind)apply(investigateSite(state),'site.done.'+kind);});
+el('salvage').addEventListener('click',()=>apply(investigateSite(state,'salvage'),'site.salvaged'));
 el('gather').addEventListener('click',()=>apply(gatherFood(state),'message.gathered'));
 el('end').addEventListener('click',()=>apply(endTurn(state),'message.turn'));
 el('fight').addEventListener('click',()=>apply(fightEncounter(state),'message.fight'));
