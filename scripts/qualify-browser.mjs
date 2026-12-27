@@ -246,6 +246,23 @@ try{
  }
  await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:randomFixture.identifier});
  console.log('PASS random map start, both modes, cancelled restart, reload and invalid save recovery');
+ assert.equal(await evaluate("document.querySelector('[data-trade]').hidden"),true);
+ const market=newGame(42);
+ market.settlement.buildings={farm:2,lumberMill:1,barracks:0};
+ await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(encodeSave(market))+");true");
+ await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+ assert.equal(await evaluate("document.querySelector('[data-trade]').textContent"),'6 food → 3 wood');
+ await evaluate("document.querySelector('#language').value='ru';document.querySelector('#language').dispatchEvent(new Event('change'));true");
+ assert.equal(await evaluate("document.querySelector('[data-trade]').textContent"),'6 пищи → 3 дерева');
+ await evaluate("document.querySelector('[data-trade]').click();true");
+ assert.equal(await evaluate("document.querySelectorAll('[data-trade]:disabled').length"),3);
+ const traded=JSON.parse((await inspect()).raw);
+ assert.deepEqual(traded.state.resources,{food:6,wood:11,gold:4});
+ assert.equal(traded.state.hero.moves,0);
+ await evaluate("document.querySelector('#language').value='en';document.querySelector('#language').dispatchEvent(new Event('change'));true");
+ await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+ assert.deepEqual(JSON.parse((await inspect()).raw),traded);
+ console.log('PASS market unlock, EN/RU trade, action budget and reload');
  // Small visual samples of a disposable deterministic world, only in exact-head PR logs.
  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&process.env.GITHUB_JOB==='pr_head'){
   const base=newGame(5,true);
@@ -260,6 +277,9 @@ try{
    const shot=await cdp('Page.captureScreenshot',{format:'jpeg',quality:42,captureBeyondViewport:true,clip});
    assert.ok(shot.data.length>1000);
    console.log('FRONTIER_VISUAL_'+width+' '+shot.data);
+   const area=await evaluate("(()=>{const r=document.querySelector('#market-info').parentElement.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1}})()");
+   const panel=await cdp('Page.captureScreenshot',{format:'jpeg',quality:65,captureBeyondViewport:true,clip:area});
+   console.log('FRONTIER_MARKET_'+width+' '+panel.data);
   }
  }
 
