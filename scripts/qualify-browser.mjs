@@ -89,6 +89,15 @@ try{
   if(width===390&&mobile){
    const camera=()=>evaluate("(()=>{const c=document.querySelector('#map'),v=document.querySelector('#map-viewport');const r=c.getBoundingClientRect(),b=v.getBoundingClientRect();return {x:r.x-b.x,y:r.y-b.y,w:r.width,raw:localStorage.getItem('frontierlords.save'),hero:document.querySelector('#position').textContent}})()");
    const first=await camera();
+   const mapPoint=()=>evaluate("(()=>{const v=document.querySelector('#map-viewport');v.scrollIntoView({block:'center'});const r=v.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,scroll:scrollY}})()");
+   const pagePoint=await mapPoint();
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('#map')).touchAction"),'pan-y');
+   await cdp('Input.synthesizeScrollGesture',{x:Math.round(pagePoint.x),y:Math.round(pagePoint.y),yDistance:-130,speed:500,gestureSourceType:'touch'});
+   await eventually(()=>evaluate('scrollY>'+pagePoint.scroll),100,'touch page scroll over map');
+   assert.deepEqual(await camera(),first);
+   assert.equal(await evaluate("document.querySelector('#map-touch-mode').getAttribute('aria-pressed')"),'false');
+   await evaluate("document.querySelector('#map-touch-mode').click();true");
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('#map')).touchAction"),'none');
    await evaluate("document.querySelector('#zoom-in').click();true");
    const zoomed=await camera();assert.ok(zoomed.w>first.w);
    const p=await evaluate("(()=>{const v=document.querySelector('#map-viewport');v.scrollIntoView({block:'center'});const r=v.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
@@ -103,8 +112,9 @@ try{
    await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pair(55)});
    await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    const pinched=await camera();assert.ok(pinched.w>out.w);assert.equal(pinched.raw,first.raw);
-   await evaluate("document.querySelector('#center-hero').click();true");
-   console.log('PASS phone camera touch pan, zoom, center, no hero movement');
+   await evaluate("document.querySelector('#center-hero').click();document.querySelector('#map-touch-mode').click();true");
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('#map')).touchAction"),'pan-y');
+   console.log('PASS phone page scroll, touch pan, zoom, center, no hero movement');
   }
   const old=await evaluate("document.querySelector('#position').textContent");
   if(mobile){
@@ -116,6 +126,16 @@ try{
     await touch(b.x,b.y);
    }
   }else{
+   const wheelPoint=()=>evaluate("(()=>{const v=document.querySelector('#map-viewport');v.scrollIntoView({block:'center'});const r=v.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,scroll:scrollY,w:document.querySelector('#map').clientWidth,raw:localStorage.getItem('frontierlords.save')}})()");
+   const wheel=await wheelPoint();
+   await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:wheel.x,y:wheel.y,deltaX:0,deltaY:130});
+   await eventually(()=>evaluate('scrollY>'+wheel.scroll),100,'mouse wheel page scroll over map');
+   assert.equal(await evaluate("document.querySelector('#map').clientWidth"),wheel.w);
+   const ctrlWheel=await wheelPoint();
+   await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:ctrlWheel.x,y:ctrlWheel.y,deltaX:0,deltaY:-90,modifiers:2});
+   await eventually(()=>evaluate("document.querySelector('#map').clientWidth>"+ctrlWheel.w),100,'Ctrl+wheel zoom');
+   assert.equal(await evaluate("localStorage.getItem('frontierlords.save')"),wheel.raw);
+   await evaluate("document.querySelector('#zoom-out').click();document.querySelector('#center-hero').click();true");
    await evaluate("document.querySelector('#map').focus({preventScroll:true});true");
    const left=await evaluate("document.querySelector('#map').style.left");
    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',modifiers:8});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',modifiers:8});

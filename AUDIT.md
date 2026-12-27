@@ -1,5 +1,13 @@
 # FrontierLords repository qualification
 
+## Follow-up review of 1.0.5 (2026-12-27)
+
+Owner supplied a separate diff-only review; it did not run CI, tests or the browser and is not an independent full-tree audit. Confirmed on main `ac7d76bc258952289e384476d1fb034ace5a2e59a7db844dafde47c73c7f23f9`:
+
+- Economy: all 12 deterministic no-building runs attained 150 explored cells, 60 wood and 30 gold while still fed, on turns 26–27; the mandatory development conditions, not economic dependency alone, prevent their victory. All 12 existing developed-strategy runs won in 23–37 turns with zero completely idle turns (no legal state-changing action before ending a turn) and zero gold-only idle turns. These strategies use full map/encounter knowledge and are not human gameplay evidence. Farms already supply food, mills wood and barracks recruitment; passive gold income is fixed at +1, with additional encounter rewards. Future versioned site rewards and economy mechanics must provide meaningful choices; measure strategy differences without mandatory objective checks. Existing save profiles remain unchanged.
+- Navigation: canvas and viewport previously blocked normal vertical touch scrolling and wheel scrolling. Default touch swipes now scroll the page; the explicit map mode enables drag/pinch. Mouse wheel scrolls, Ctrl+wheel zooms. Browser regression exercises actual scrolling, map mode, zoom and no accidental hero movement.
+- No independent full-tree reviewer participated in the earlier full-tree audit. Independent review, visual acceptance and real-device session duration remain unverified. No release authorized.
+
 ## Full-tree security and quality audit for 1.0.5 (2026-12-27)
 
 Reviewed all 58 tracked files at the integrated PR #58 revision `24b84f725eb762ca7022113da6c897a8db9543558e11ede1ec9f5856d14909ab` (tree `bb02db19d488aca08fb054751a46e5c801abc1c0c11b1c36001085f72343e203`): every runtime/core module, tests, scripts, workflows, package manifests/lock, task, assets, license and documents. This is a repository snapshot review, not an upstream source, infrastructure or historical-commit audit.

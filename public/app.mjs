@@ -9,7 +9,7 @@ import {pointerCell} from './map-input.mjs';
 import {createMapRenderer,drawMarker} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 const el=id=>document.getElementById(id);
-if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')){
+if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -36,6 +36,7 @@ function localize(){
  document.documentElement.lang=lang;
  el('language').value=lang;
  for(const [e,key] of staticText)e.textContent=t(key);
+ if(el('map-touch-mode').getAttribute('aria-pressed')==='true')el('map-touch-mode').textContent=t('map.scrollMode');
  for(const [e,key] of ariaText)e.setAttribute('aria-label',t(key));
 }
 
@@ -213,7 +214,15 @@ for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpg
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'message.recruit'));
 // Drag/pinch gestures are consumed before considering a movement tap.
 const pointers=new Map();
-let gesture=false,origin=null;
+let gesture=false,origin=null,touchPan=false;
+const touchMode=el('map-touch-mode');
+touchMode.addEventListener('click',()=>{
+ touchPan=!touchPan;
+ gesture=true;pointers.clear();
+ viewport.classList.toggle('touch-pan',touchPan);
+ touchMode.setAttribute('aria-pressed',String(touchPan));
+ touchMode.textContent=t(touchPan?'map.scrollMode':'map.touchMode');
+});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 canvas.addEventListener('pointerdown',e=>{
  if(e.button!==0||!camera)return;
@@ -228,6 +237,7 @@ canvas.addEventListener('pointermove',e=>{
  const old=pointers.get(e.pointerId);
  if(!old)return;
  const point={x:e.clientX,y:e.clientY};
+ if(e.pointerType==='touch'&&!touchPan){if(distance(origin,point)>6)gesture=true;return;}
  if(pointers.size===2){
   const other=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1];
   const before=distance(old,other),after=distance(point,other),r=viewport.getBoundingClientRect();
@@ -253,7 +263,7 @@ canvas.addEventListener('pointerup',e=>{
 });
 for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{if(pointers.has(e.pointerId)){gesture=true;pointers.delete(e.pointerId);}});
 canvas.addEventListener('wheel',e=>{
- if(!camera)return;
+ if(!camera||!e.ctrlKey)return;
  e.preventDefault();
  const r=viewport.getBoundingClientRect();
  zoom(e.deltaY<0?1.2:1/1.2,e.clientX-r.left-viewport.clientLeft,e.clientY-r.top-viewport.clientTop);

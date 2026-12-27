@@ -14,7 +14,7 @@ Owner advanced this release requirement to the current playtest build: remove th
 
 - **1.0.5 (implemented; owner acceptance pending): Visual world expansion.** Original detailed painterly 2D medieval fantasy art, natural forests, meadows, hills, water and seamless terrain transitions; recognizable hero and rival figures, settlement buildings and fortifications, natural fog of war and coherent UI. Prepare original cave, treasure, ruin and mine art for future mechanics. Expand new-game maps from 11×11 to 21×21; improve terrain generation, camera pan/zoom, hero centering and minimap. Adapt objectives, rival balance and session length to the larger world. Preserve exact v1–v5 saves, maps and rules; v6–v7 use the clustered 21×21 generator; new v8–v9 worlds require a developed settlement and hero before victory. See GAME_DESIGN.md for acceptance.
 - **1.1.0 (next):** Living world; interactive caves, treasure, ruins, mines and exploration events.
-- 1.2.0: Settlement development, buildings, market, trade and economic specialization.
+- 1.2.0: Settlement development, buildings, market, trade and economic specialization. Building investment must create meaningful capabilities or measurable progression gains; compare economic strategies without counting mandatory victory checkboxes. Avoid resource-only waiting and freeze all earlier save profiles.
 - 1.3.0: Hero classes, equipment, army types and combat depth.
 - 1.4.0: Rival with settlement, hero, economy, army and strategy.
 - 1.5.0: Map sizes, biomes, difficulty, scenarios and victory conditions.
