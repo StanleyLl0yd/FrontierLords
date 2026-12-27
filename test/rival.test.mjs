@@ -22,7 +22,7 @@ test('rival expands deterministically into unexplored non-water territory and ca
   assert.ok(a.rival.length<=previous.rival.length+(previous.turn>=16?2:1));
   for(const k of a.rival){
    const [x,y]=k.split(',').map(Number);
-   assert.notEqual(a.map[y][x],'terrain.water');assert.ok(!a.seen.includes(k));
+   assert.notEqual(a.map[y][x],'water');assert.ok(!a.seen.includes(k));
   }
   assert.deepEqual(decodeSave(encodeSave(a)),a);
   if(a.status==='playing'&&a.resources.food<5){a=gatherFood(a);b=gatherFood(b);}

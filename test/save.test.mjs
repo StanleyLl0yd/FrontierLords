@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {newGame,moveHero,endTurn,gatherFood,buildStructure,recruitTroop,fightEncounter,retreatEncounter,chooseHeroUpgrade} from '../src/game.mjs';
 import {encounterAt} from '../src/combat.mjs';
 import {encodeSave,decodeSave,NEW_SAVE_VERSION as SAVE_VERSION} from '../src/save.mjs';
@@ -135,8 +136,8 @@ test('combat defeat round-trips with an unresolved encounter and cannot resume p
 });
 
 test('full exploration survives every shipped save version and excess cells are rejected',()=>{
- for (const [size,rival,version] of [[11,false,1],[11,true,2],[11,true,3],[21,false,4],[21,true,5]]) {
-  const state=newGame(42,rival,size);
+ for (const [size,rival,version] of [[11,false,1],[11,true,2],[11,true,3],[21,false,4],[21,true,5],[21,false,6],[21,true,7]]) {
+  const state=version<6?newGame(42,rival,size,null):newGame(42,rival,size);
   state.seen=state.map.flatMap((row,y)=>row.map((_,x)=>key(x,y)));
   assert.equal(state.seen.length,size*size);
   const envelope=JSON.parse(encodeSave(state));
@@ -146,5 +147,28 @@ test('full exploration survives every shipped save version and excess cells are 
   assert.deepEqual(decodeSave(encoded),state);
   envelope.state.seen.push('0,0');
   assert.throws(()=>decodeSave(JSON.stringify(envelope)));
+ }
+});
+
+test('v1/v3/v4/v5 fixtures retain their exact prior bytes, v6/v7 rebuild the clustered map',()=>{
+ for (const [size,rival,hash] of [
+  [11,false,'f831ad2c5d07320d8ea31394eaf160f149c8cb0bdb160db3d35cae81524bee92'],
+  [11,true,'49b4e637c848a419c070e09f03ba4f621236682bc79284a2cddb8fd025f41f7d'],
+  [21,false,'c4c964d076c37e860e9fcaf3eebb6f12cb8185bb5de93d990f149568bb26bd14'],
+  [21,true,'56a132d9f068de807966ebcc36346963f8808d50c01d03b68ae8069167fc8ac5']
+ ]) {
+  const old=newGame(42,rival,size,null), raw=encodeSave(old);
+  assert.equal(createHash('sha256').update(raw).digest('hex'),hash);
+  assert.deepEqual(decodeSave(raw),old);
+  assert.equal(encodeSave(decodeSave(raw)),raw);
+  if(size===21)assert.notDeepEqual(newGame(42,rival).map,old.map);
+ }
+ for(const rival of [false,true]){
+  const state=newGame(42,rival), data=encodeSave(state);
+  assert.equal(JSON.parse(data).version,rival?7:6);
+  assert.deepEqual(decodeSave(data),state);
+  const old=newGame(42,rival,21,null);
+  assert.throws(()=>encodeSave({...state,map:old.map}));
+  assert.throws(()=>encodeSave({...old,profile:'clustered'}));
  }
 });

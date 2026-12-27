@@ -108,8 +108,7 @@ try{
  const randomFixture=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   // Deterministic, size-independent entropy: every new game draws the next
   // seed from a counter persisted in sessionStorage so it survives page
-  // reloads. (All 21x21 seeds are playable, so randomGame never retries; a
-  // fixed array + retry assumption would not survive the size change.)
+  // reloads. The three fixture seeds qualify for the current generator.
   window.seedDraws=0;
   let nextSeed=Number(sessionStorage.getItem('fl.nextSeed')||905822282);
   crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=nextSeed;sessionStorage.setItem('fl.nextSeed',nextSeed+1);nextSeed++;window.seedDraws++;return buffer;};

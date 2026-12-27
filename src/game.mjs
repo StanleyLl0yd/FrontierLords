@@ -1,10 +1,10 @@
-import { createMap } from './map.mjs';
+import { createMap, createClusteredMap } from './map.mjs';
 import { resolveProduction } from './economy.mjs';
 import { encounterAt, resolveCombat } from './combat.mjs';
 
 import { createSettlement, build, recruit, settlementProduction, settlementUpkeep } from './settlement.mjs';
 
-import {NEW_MAP_SIZE,LEGACY_MAP_SIZE,NEW_CENTER,NEW_TURN_LIMIT,NEW_OBJECTIVE,NEW_RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,centerForSize,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize,meetsObjectiveForSize,levelForExperience} from './rules.mjs';
+import {CLUSTERED_PROFILE,NEW_MAP_SIZE,LEGACY_MAP_SIZE,NEW_CENTER,NEW_TURN_LIMIT,NEW_OBJECTIVE,NEW_RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,centerForSize,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize,meetsObjectiveForSize,levelForExperience} from './rules.mjs';
 export {NEW_RIVAL_GOAL as RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN as RIVAL_ACCELERATION_TURN} from './rules.mjs';
 
 const key = (x,y) => x + ',' + y;
@@ -24,13 +24,15 @@ function reveal(map, seen, x, y) {
 function heroUpgrades(state) {
   return {command:0,scout:0,...state.hero.upgrades};
 }
-export function newGame(seed=42, rival=false, size=NEW_MAP_SIZE) {
+export function newGame(seed=42, rival=false, size=NEW_MAP_SIZE, profile=CLUSTERED_PROFILE) {
   const actualSize=size===LEGACY_MAP_SIZE?LEGACY_MAP_SIZE:NEW_MAP_SIZE;
-  const map=createMap(actualSize,actualSize,seed);
+  if (actualSize===LEGACY_MAP_SIZE) profile=null;
+  if (profile!==null && profile!==CLUSTERED_PROFILE) throw new RangeError("unknown world profile");
+  const map=(profile===CLUSTERED_PROFILE?createClusteredMap:createMap)(actualSize,actualSize,seed);
   const x=centerForSize(actualSize),y=centerForSize(actualSize);
   return {seed,map,turn:1,hero:{x,y,moves:BASE_MOVES,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
-    pendingEncounter:null,resolvedEncounters:[],status:'playing',...(rival?{rival:[]}: {})};
+    pendingEncounter:null,resolvedEncounters:[],status:'playing',...(profile?{profile}:{}),...(rival?{rival:[]}: {})};
 }
 export function moveHero(state,dx,dy) {
   if (state.status !== 'playing' || state.pendingEncounter || !Number.isInteger(dx) || !Number.isInteger(dy) ||
