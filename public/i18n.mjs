@@ -76,6 +76,7 @@ const messages=Object.freeze({
  "terrain.water":["water","вода"],
  "save.empty":["Progress saves automatically on this device.","Прогресс сохраняется автоматически на этом устройстве."],
  "save.restored":["Saved progress restored.","Сохранение восстановлено."],
+ "save.reset":["Invalid or unsupported save. New game started.","Сохранение повреждено или устарело. Начата новая игра."],
  "save.unreadable":["Could not restore the save. Autosave paused; use Save now to replace it.","Не удалось восстановить сохранение. Автосохранение приостановлено; для замены нажмите «Сохранить сейчас»."],
  "save.conflict":["Save changed in another tab. Reload or use Save now to replace it.","Сохранение изменилось в другой вкладке. Перезагрузите страницу или замените его вручную."],
  "save.saved":["Progress saved on this device.","Прогресс сохранён на этом устройстве."],

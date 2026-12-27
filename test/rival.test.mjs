@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,endTurn,moveHero,buildStructure,gatherFood,RIVAL_GOAL,fightEncounter,retreatEncounter} from '../src/game.mjs';
-import {encodeSave,decodeSave} from '../src/save.mjs';
+import {SAVE_VERSION,encodeSave,decodeSave} from '../src/save.mjs';
 import {translate} from '../public/i18n.mjs';
 
-test('classic saves remain byte-compatible and rival saves use separate version',()=>{
- const classic=newGame(42,false,11),data=encodeSave(classic);
- assert.equal(JSON.parse(data).version,1);
+test('classic and rival share one format with explicit modes',()=>{
+ const classic=newGame(42,false),data=encodeSave(classic);
+ assert.equal(JSON.parse(data).version,SAVE_VERSION);
  assert.deepEqual(decodeSave(data),classic);
- const rival=newGame(42,true,11),raw=encodeSave(rival);
- assert.equal(JSON.parse(raw).version,3);
+ const rival=newGame(42,true),raw=encodeSave(rival);
+ assert.equal(JSON.parse(raw).version,SAVE_VERSION);
  assert.deepEqual(decodeSave(raw),rival);
  assert.equal(Object.hasOwn(decodeSave(data),'rival'),false);
 });
@@ -33,15 +33,15 @@ test('rival expands deterministically into unexplored non-water territory and ca
  assert.equal(endTurn(a),a);
 });
 test('reclaiming territory requires actually entering and resolving an encounter',()=>{
- let state=newGame(42,true,11);
+ let state=newGame(42,true);
  // Use a legal adjacent tile as a controlled rival test fixture.
- state={...state,turn:5,rival:['4,5']};
+ state={...state,turn:5,rival:['9,10']};
  const next=moveHero(state,-1,0);
  assert.notEqual(next,state);
- assert.deepEqual(state.rival,['4,5']);
+ assert.deepEqual(state.rival,['9,10']);
  if(next.pendingEncounter){
-  assert.deepEqual(next.rival,['4,5']);
-  assert.deepEqual(retreatEncounter(next).rival,['4,5']);
+  assert.deepEqual(next.rival,['9,10']);
+  assert.deepEqual(retreatEncounter(next).rival,['9,10']);
   const won=fightEncounter(next);
   if(won.status==='playing')assert.deepEqual(won.rival,[]);
  }else assert.deepEqual(next.rival,[]);
@@ -49,7 +49,7 @@ test('reclaiming territory requires actually entering and resolving an encounter
 });
 test('rival save rejects invalid claims and unsupported versions',()=>{
  const base=JSON.parse(encodeSave(endTurn(newGame(42,true))));
- for(const mutate of [s=>s.version=1,s=>s.version=4,s=>s.state.rival=['10,10'],s=>s.state.rival=['0,0','1,0'],s=>s.state.rival=['21,1'],s=>s.state.rival=null,s=>s.state.status='defeat']){
+ for(const mutate of [s=>s.version=1,s=>s.mode="classic",s=>s.mode="invalid",s=>delete s.mode,s=>delete s.state.rival,s=>s.state.rival=['10,10'],s=>s.state.rival=['0,0','1,0'],s=>s.state.rival=['21,1'],s=>s.state.rival=null,s=>s.state.status='defeat']){
   const copy=structuredClone(base);mutate(copy);assert.throws(()=>decodeSave(JSON.stringify(copy)));
  }
 });
@@ -60,19 +60,6 @@ test('localization preserves template values, handles unsupported languages and 
  assert.equal(translate('fr','terrain.water'),'water');
 });
 
-test('v2 rival saves migrate unchanged while v2 keeps its historical claim limit',()=>{
- let state=buildStructure(newGame(42,true,11),'farm');
- while(state.turn<8)state=endTurn(state);
- const legacy=JSON.parse(encodeSave(state));legacy.version=2;
- assert.deepEqual(decodeSave(JSON.stringify(legacy)),state);
- assert.equal(JSON.parse(encodeSave(decodeSave(JSON.stringify(legacy)))).version,3);
- const accelerated=endTurn(state);
- assert.equal(accelerated.rival.length,state.rival.length+2);
- const modern=JSON.parse(encodeSave(accelerated));
- assert.deepEqual(decodeSave(JSON.stringify(modern)),accelerated);
- modern.version=2;
- assert.throws(()=>decodeSave(JSON.stringify(modern)));
-});
 test('surrounded rival starts a new frontier at the edge',()=>{
  let state=endTurn(buildStructure(newGame(42,true),'farm'));
  const [x,y]=state.rival[0].split(',').map(Number);

@@ -18,7 +18,7 @@ test('construction costs, caps, production and immutable inputs',()=>{
   assert.equal(build(initial,{food:0,wood,gold:gold-1},type).ok,false);
  }
  const s={buildings:{farm:3,lumberMill:2,barracks:1},troops:3};
- assert.deepEqual(settlementProduction(s),{food:9,wood:6,gold:1});
+ assert.deepEqual(settlementProduction(s),{food:9,wood:6,gold:7});
  assert.deepEqual(settlementUpkeep(s),{food:6,wood:0,gold:0});
 });
 test('recruitment requires capacity and resources',()=>{

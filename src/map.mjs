@@ -1,6 +1,6 @@
 const MIN_DIMENSION = 3;
 const MAX_DIMENSION = 64;
-import {MAX_SEED,objectiveForSize} from './rules.mjs';
+import {MAX_SEED,OBJECTIVE} from './rules.mjs';
 
 function validateDimension(value, name) {
   if (
@@ -18,57 +18,6 @@ function validateSeed(seed) {
   if (!Number.isInteger(seed) || seed < 0 || seed > MAX_SEED) {
     throw new RangeError("seed must be an unsigned 32-bit integer");
   }
-}
-
-export function createMap(width, height, seed) {
-  validateDimension(width, "width");
-  validateDimension(height, "height");
-  validateSeed(seed);
-
-  let state = seed >>> 0;
-
-  function nextUint32() {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return (value ^ (value >>> 14)) >>> 0;
-  }
-
-  function chooseTerrain() {
-    const roll = nextUint32();
-    if (roll < 0x24000000) return "water";
-    if (roll < 0x4d000000) return "hills";
-    if (roll < 0x96000000) return "forest";
-    return "plains";
-  }
-
-  function chooseTraversableTerrain() {
-    const roll = nextUint32();
-    if (roll < 0x66666666) return "plains";
-    if (roll < 0xb3333333) return "forest";
-    return "hills";
-  }
-
-  const centerX = Math.floor(width / 2);
-  const centerY = Math.floor(height / 2);
-  const map = [];
-
-  for (let y = 0; y < height; y += 1) {
-    const row = new Array(width);
-    for (let x = 0; x < width; x += 1) {
-      if (x === centerX && y === centerY) {
-        row[x] = "plains";
-      } else if (Math.abs(x - centerX) + Math.abs(y - centerY) === 1) {
-        row[x] = chooseTraversableTerrain();
-      } else {
-        row[x] = chooseTerrain();
-      }
-    }
-    map.push(row);
-  }
-
-  return map;
 }
 
 export function maxRevealedTiles(map) {
@@ -106,11 +55,10 @@ export function maxRevealedTiles(map) {
   return revealed.size;
 }
 
-export function isPlayableMap(map,explored=objectiveForSize(map[0].length).explored) {
+export function isPlayableMap(map,explored=OBJECTIVE.explored) {
   return maxRevealedTiles(map) >= explored;
 }
 
-// Frozen, seed-based terrain profile for new 21×21 worlds (save v6/v7).
 // Smooth lattice noise yields connected forests, ridges and shorelines.
 function lattice(seed, x, y) {
   let n = (seed ^ Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b)) >>> 0;

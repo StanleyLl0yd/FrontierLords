@@ -74,15 +74,15 @@ test('save rejects forged site lists, guards, experience and generated site chan
  assert.throws(()=>decodeSave(JSON.stringify(guarded)));
  assert.throws(()=>encodeSave({...s,sites:{...s.sites,[coordinate]:'mine'}}));
 });
-test('new-world production depends on every building level; old profiles remain frozen',()=>{
- for(const profile of [null,'clustered','balanced','living']){
-  const s=newGame(42,false,21,profile);
+test('new-world production depends on every building level',()=>{
+ {
+  const s=newGame(42);
   for(const type of ['farm','lumberMill','barracks']){
    const settlement={...s.settlement,buildings:{...s.settlement.buildings,[type]:2}};
-   assert.equal(settlementProduction(settlement,profile).gold,profile==='living'?3:1);
+   assert.equal(settlementProduction(settlement).gold,3);
    const next=round(endTurn({...s,settlement}));
-   assert.equal(next.resources.gold,s.resources.gold+(profile==='living'?3:1));
+   assert.equal(next.resources.gold,s.resources.gold+(3));
   }
-  if(profile!=='living'){assert.equal(s.sites,undefined);assert.equal(investigateSite(s),s);}
+
  }
 });

@@ -8,7 +8,7 @@ test('cell size stays fixed regardless of map dimensions',()=>{
  assert.equal(mapCanvasSize(21,50).backing,1050);
 });
 
-test('11x11 keeps the original 550 canvas, 21x21 grows proportionally',()=>{
+test('backing size scales proportionally with cell count',()=>{
  assert.equal(mapCanvasSize(11).backing,550);
  assert.equal(mapCanvasSize(21).backing,1050);
  const {backing:backing21}=mapCanvasSize(21);

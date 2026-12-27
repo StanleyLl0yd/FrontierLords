@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
-import {NEW_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION,encodeSave} from '../src/save.mjs';
+import {SAVE_VERSION,encodeSave} from '../src/save.mjs';
 import {newGame} from '../src/game.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -166,7 +166,7 @@ try{
  const randomFixture=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   // Deterministic, size-independent entropy: every new game draws the next
   // seed from a counter persisted in sessionStorage so it survives page
-  // reloads. Seed 126 qualifies for the old expanded objective, not 150.
+  // reloads. Seed 126 falls short of the exploration target.
   window.seedDraws=0;
   let nextSeed=Number(sessionStorage.getItem('fl.nextSeed')||126);
   crypto.getRandomValues=buffer=>{if(!(buffer instanceof Uint32Array)||buffer.length!==1)throw Error('Unexpected seed request');buffer[0]=nextSeed;nextSeed=nextSeed===126?905822282:nextSeed+1;sessionStorage.setItem('fl.nextSeed',nextSeed);window.seedDraws++;return buffer;};
@@ -180,6 +180,7 @@ try{
  // Different seeds must produce exactly the same opaque fog in the real app.
  const fogPixels=()=>evaluate("(()=>{const c=document.querySelector('#map'),d=c.getContext('2d').getImageData(0,0,400,400).data;let hash=2166136261;for(let i=0;i<d.length;i++){if(i%4===3&&d[i]!==255)throw Error('transparent fog');hash=Math.imul(hash^d[i],16777619);}return hash>>>0;})()");
  const initial=await inspect();
+ assert.equal(await evaluate("document.querySelector('#objective-development').hidden"),false);
  // Both actual worlds place distinct hidden sites at 0,3; neither leaks into the text or pixels.
  assert.notEqual(newGame(905822282).sites['0,3'],newGame(905822283,true).sites['0,3']);
  assert.ok(newGame(905822282).sites['0,3']&&newGame(905822283,true).sites['0,3']);
@@ -188,16 +189,16 @@ try{
  const miniFog=()=>evaluate("Array.from(document.querySelector('#minimap').getContext('2d').getImageData(0,0,20,20).data)");
  const initialMiniFog=await miniFog();
  assert.equal(initial.editable,false);assert.equal(initial.draws,2);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
- assert.equal(JSON.parse(initial.raw).version,NEW_SAVE_VERSION);assert.equal(initial.mode,'classic');
+ assert.equal(JSON.parse(initial.raw).version,SAVE_VERSION);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const restored=await inspect();assert.equal(restored.raw,initial.raw);assert.equal(restored.seed,initial.seed);assert.equal(restored.draws,0);
  await evaluate("document.querySelector('#scenario-mode').value='rival';document.querySelector('#restart').click();true");
  const cancelled=await inspect();assert.equal(cancelled.raw,restored.raw);assert.equal(cancelled.seed,restored.seed);assert.equal(cancelled.draws,0);
  // Consume a fixture value only through confirmed new games.
  await evaluate("window.restartOk=true;document.querySelector('#restart').click();true");
- const rival=await inspect();assert.equal(await fogPixels(),initialFog,'Unexplored pixels must not depend on terrain or rival mode');assert.deepEqual(await miniFog(),initialMiniFog,'Minimap fog must not depend on terrain or mode');assert.equal(JSON.parse(rival.raw).version,NEW_RIVAL_SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
+ const rival=await inspect();assert.equal(await fogPixels(),initialFog,'Unexplored pixels must not depend on terrain or rival mode');assert.deepEqual(await miniFog(),initialMiniFog,'Minimap fog must not depend on terrain or mode');assert.equal(JSON.parse(rival.raw).mode,'rival');assert.equal(JSON.parse(rival.raw).version,SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
  await evaluate("document.querySelector('#scenario-mode').value='classic';document.querySelector('#restart').click();true");
- const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,NEW_SAVE_VERSION);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
+ const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).mode,'classic');assert.equal(JSON.parse(classic.raw).version,SAVE_VERSION);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const last=await inspect();assert.equal(last.raw,classic.raw);assert.equal(last.seed,classic.seed);assert.equal(last.draws,0);
  // Use a disposable explored site fixture to exercise the exact packaged UI, reward and save.
@@ -226,20 +227,17 @@ try{
  assert.deepEqual(JSON.parse((await inspect()).raw),collected);
  assert.equal(await evaluate("document.querySelector('#investigate').disabled"),true);
  await evaluate("document.querySelector('#language').value='en';document.querySelector('#language').dispatchEvent(new Event('change'));true");
- const oldWorld=newGame(42,false,21,'balanced');
- await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(encodeSave(oldWorld))+");true");
- await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
- assert.equal(JSON.parse((await inspect()).raw).version,8);
- assert.equal(await evaluate("document.querySelector('#site-legend').hidden"),true);
- await evaluate("document.querySelector('[data-build=farm]').click();true");
- assert.ok((await evaluate("document.querySelector('#gold-flow').textContent")).startsWith('+1'));
- console.log('PASS site discovery, localized reward, actual Canvas removal, save restore and frozen v8 income');
-
- await evaluate("localStorage.setItem('frontierlords.save','broken-save');true");
- await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('Autosave paused')"));
- assert.equal((await inspect()).raw,'broken-save');
+ console.log('PASS site discovery, localized reward, actual Canvas removal and save restore');
+ for(const bad of ['broken-save',JSON.stringify({...collected,version:SAVE_VERSION-1})]){
+  await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(bad)+");true");
+  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('New game started')"));
+  const fresh=JSON.parse((await inspect()).raw);
+  assert.equal(fresh.version,SAVE_VERSION);assert.equal(fresh.state.turn,1);assert.deepEqual(fresh.state.resolvedSites,[]);
+  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+  assert.deepEqual(JSON.parse((await inspect()).raw),fresh);
+ }
  await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:randomFixture.identifier});
- console.log('PASS random map start, both modes, cancelled restart, reload and unreadable save protection');
+ console.log('PASS random map start, both modes, cancelled restart, reload and invalid save recovery');
  // Small visual samples of a disposable deterministic world, only in exact-head PR logs.
  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&process.env.GITHUB_JOB==='pr_head'){
   const base=newGame(5,true);

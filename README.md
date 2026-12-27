@@ -30,7 +30,7 @@ Your progress saves in this browser on this device. There are no accounts, no cl
 
 ## How to win
 
-New games take place on a 21×21 map with clustered forests, hills and water. Uncover 150 tiles and have 60 wood and 30 gold on hand by the end of turn 60. Develop at least one farm, lumber mill and barracks, keep two troops, and allocate two hero upgrade points. Keep food above zero, and in Rival Frontier finish before the rival claims 60 tiles. In new v10/v11 worlds, each building level also brings one extra gold per turn (base +1); investigate caves, treasure, ruins and mines for one-time rewards using one hero action. Caves must be cleared in combat first. Existing saves preserve their original maps, rules and objectives. Simple on paper; the map has other ideas.
+New games take place on a 21×21 map with clustered forests, hills and water. Uncover 150 tiles and have 60 wood and 30 gold on hand by the end of turn 60. Develop at least one farm, lumber mill and barracks, keep two troops, and allocate two hero upgrade points. Keep food above zero, and in Rival Frontier finish before the rival claims 60 tiles. Each building level also brings one extra gold per turn (base +1); investigate caves, treasure, ruins and mines for one-time rewards using one hero action. Caves must be cleared in combat first. During development only the current format is supported. A damaged or outdated save starts a new game with a notice and is replaced automatically.
 
 ## A small favor
 
