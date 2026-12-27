@@ -36,6 +36,7 @@ const messages=Object.freeze({
  "hero.upgrades":["Hero upgrades","Улучшения героя"],
  "hero.command":["Command (+1 combat strength)","Командование (+1 к силе)"],
  "hero.scout":["Scout (+1 action next turn)","Разведка (+1 действие со следующего хода)"],
+ "objective.development":["Secure the frontier: farm {0}/{1} · lumber mill {2}/{1} · barracks {3}/{1} · troops {4}/{5} · allocated hero upgrades {6}/{7}.","Укрепите границу: ферма {0}/{1} · лесопилка {2}/{1} · казарма {3}/{1} · воины {4}/{5} · изученные улучшения героя {6}/{7}."],
  "objective.title":["Objective","Цель"],
  "objective.description":["Explore {0} tiles, collect {1} wood and {2} gold within {3} turns. Keep food above zero. Production and upkeep depend on your settlement.","Исследуйте {0} клеток, накопите {1} дерева и {2} золота за {3} ходов. Не допускайте голода. Доходы и расходы зависят от поселения."],
  "save.title":["Save game","Сохранение"],

@@ -1,4 +1,4 @@
-import {BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize} from './src/rules.mjs';
+import {BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,turnLimitForSize,objectiveForProfile,rivalGoalForSize,rivalAccelerationForSize} from './src/rules.mjs';
 import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
@@ -9,7 +9,7 @@ import {pointerCell} from './map-input.mjs';
 import {createMapRenderer,drawMarker} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 const el=id=>document.getElementById(id);
-if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')){
+if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -48,7 +48,7 @@ const restored=slot.restore();
 function randomGame(rival=false){
  for(let attempt=0;attempt<256;attempt+=1){
   const state=newGame(crypto.getRandomValues(new Uint32Array(1))[0],rival);
-  if(isPlayableMap(state.map))return state;
+  if(isPlayableMap(state.map,objectiveForProfile(state.map.length,state.profile).explored))return state;
  }
  throw new Error('unable to generate a playable random map');
 }
@@ -134,9 +134,11 @@ function renderSettlement(){
  const turnLimit=turnLimitForSize(state.map.length);
  el('turn-stock').textContent=Math.min(state.turn,turnLimit)+'/'+turnLimit;
  el('map-seed-display').textContent=t('hud.map',state.seed);
- const objective=objectiveForSize(state.map.length);
+ const objective=objectiveForProfile(state.map.length,state.profile);
  el('objective-progress').textContent=t('objective.progress',state.seen.length,objective.explored,state.resources.wood,objective.wood,state.resources.gold,objective.gold);
  el('objective-description').textContent=t('objective.description',objective.explored,objective.wood,objective.gold,turnLimit);
+ const development=el('objective-development');development.hidden=objective.buildings===undefined;
+ if(!development.hidden)development.textContent=t('objective.development',s.buildings.farm,objective.buildings,s.buildings.lumberMill,s.buildings.barracks,s.troops,objective.troops,state.hero.upgrades.command+state.hero.upgrades.scout,objective.upgrades);
  el('gather').textContent=t('orders.gather',GATHER_FOOD);
  el('recruit').textContent=t('recruit.action',RECRUIT_COST.food,RECRUIT_COST.gold);
  el('troops').textContent=t('settlement.troops',s.troops,TROOPS_PER_BARRACKS*s.buildings.barracks);

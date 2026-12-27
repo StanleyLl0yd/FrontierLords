@@ -30,7 +30,7 @@ Your progress saves in this browser on this device. There are no accounts, no cl
 
 ## How to win
 
-New games take place on a 21×21 map with clustered forests, hills and water. Uncover 120 tiles and have 40 wood and 20 gold on hand by the end of turn 60. Keep food above zero, and in Rival Frontier finish before the rival claims 60 tiles. Existing saves preserve their original maps and objectives. Simple on paper; the map has other ideas.
+New games take place on a 21×21 map with clustered forests, hills and water. Uncover 150 tiles and have 60 wood and 30 gold on hand by the end of turn 60. Develop at least one farm, lumber mill and barracks, keep two troops, and allocate two hero upgrade points. Keep food above zero, and in Rival Frontier finish before the rival claims 60 tiles. Existing saves preserve their original maps and objectives. Simple on paper; the map has other ideas.
 
 ## A small favor
 

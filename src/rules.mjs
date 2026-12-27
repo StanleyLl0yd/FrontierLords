@@ -24,12 +24,14 @@ export const MAX_SEED=0xffffffff;
 
 // Expanded 21x21 rules are frozen for save v4–v7.
 export const CLUSTERED_PROFILE="clustered";
+export const BALANCED_PROFILE="balanced";
 export const NEW_MAP_SIZE=21;
 export const NEW_CENTER=Math.floor(NEW_MAP_SIZE/2);
 export const NEW_TURN_LIMIT=60;
 export const NEW_OBJECTIVE=Object.freeze({explored:120,wood:40,gold:20});
 export const NEW_RIVAL_GOAL=60;
 export const NEW_RIVAL_ACCELERATION_TURN=16;
+export const BALANCED_OBJECTIVE=Object.freeze({explored:150,wood:60,gold:30,buildings:1,troops:2,upgrades:2});
 
 export function centerForSize(size){
  return Math.floor(size/2);
@@ -39,6 +41,16 @@ export function turnLimitForSize(size){
 }
 export function objectiveForSize(size){
  return size===LEGACY_MAP_SIZE?OBJECTIVE:NEW_OBJECTIVE;
+}
+export function objectiveForProfile(size,profile){
+ return profile===BALANCED_PROFILE?BALANCED_OBJECTIVE:objectiveForSize(size);
+}
+export function meetsObjectiveForProfile(size,profile,explored,resources,settlement,hero){
+ if(profile!==BALANCED_PROFILE)return meetsObjectiveForSize(size,explored,resources);
+ const objective=BALANCED_OBJECTIVE;
+ if(!(explored>=objective.explored&&resources.wood>=objective.wood&&resources.gold>=objective.gold))return false;
+ const b=settlement.buildings;
+ return b.farm>=objective.buildings&&b.lumberMill>=objective.buildings&&b.barracks>=objective.buildings&&settlement.troops>=objective.troops&&hero.upgrades.command+hero.upgrades.scout>=objective.upgrades;
 }
 export function rivalGoalForSize(size){
  return size===LEGACY_MAP_SIZE?RIVAL_GOAL:NEW_RIVAL_GOAL;
