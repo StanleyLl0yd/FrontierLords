@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawTerrain,drawMarker,drawLandscapeBlend,drawFullMap,drawUnexploredFog} from '../public/map-art.mjs';
+import {drawTerrain,drawMarker,drawLandscapeBlend,drawFullMap,drawUnexploredFog,createMapRenderer} from '../public/map-art.mjs';
 
 function record(draw){
  const calls=[];
@@ -73,8 +73,9 @@ test('unexplored fog mask is one soft mass clipped to the given cells',()=>{
  assert.deepEqual(tiles,[['rect',50,100,50,50],['rect',150,0,50,50]]);
  assert.ok(calls.some(c=>c[0]==='clip'));
  assert.ok(calls.some(c=>c[0]==='createRadialGradient'));
- // single veil fill over the whole canvas (soft, not per-cell opaque fog)
+ // A single opaque veil, not a translucent terrain overlay.
  assert.equal(calls.filter(c=>c[0]==='fillRect').length,1);
+ assert.ok(calls.filter(c=>c[0]==='addColorStop').every(c=>/^#[0-9a-f]{6}$/.test(c[2])));
  assert.equal(calls.filter(c=>c[0]==='save').length,1);
  assert.equal(calls.filter(c=>c[0]==='restore').length,1);
 });
@@ -97,4 +98,27 @@ test('all three distinct markers are deterministic and clipped',()=>{
  });
  assert.equal(new Set(drawings).size,3);
  assert.deepEqual(record(ctx=>drawMarker(ctx,'unknown',2,3,40)),[]);
+});
+
+test('app renderer copies only explored cells and caches static terrain',()=>{
+ const map=[['plains','water'],['forest','hills']];
+ let builds=0;
+ const draw=createMapRenderer(()=>{
+  builds++;
+  return {getContext:()=>new Proxy({},{
+   get:(_,key)=>key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},
+   set:()=>true
+  })};
+ });
+ const render=(m,seen)=>record(ctx=>draw(ctx,m,new Set(seen),50));
+ const copies=c=>c.filter(x=>x[0]==='drawImage').map(x=>x.slice(2));
+ const a=render(map,['0,0']);
+ assert.deepEqual(copies(a),[[0,0,50,50,0,0,50,50]]);
+ const b=render(map,['0,0','1,1']);
+ assert.deepEqual(copies(b),[[0,0,50,50,0,0,50,50],[50,50,50,50,50,50,50,50]]);
+ assert.equal(builds,1);
+ const changed=[['plains','forest'],['water','hills']];
+ const c=render(changed,['0,0']);
+ assert.deepEqual(c.filter(x=>x[0]!=='drawImage'),a.filter(x=>x[0]!=='drawImage'));
+ assert.equal(builds,2);
 });

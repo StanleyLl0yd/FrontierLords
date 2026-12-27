@@ -85,7 +85,7 @@ function parseResources(raw) {
   return { food, wood, gold };
 }
 function parseCoordinateList(raw, maxCell) {
-  if (!Array.isArray(raw) || raw.length > maxCell*maxCell+1) invalid();
+  if (!Array.isArray(raw) || raw.length > (maxCell+1)**2) invalid();
   const items = [];
   const set = new Set();
   for (let i = 0; i < raw.length; i++) {

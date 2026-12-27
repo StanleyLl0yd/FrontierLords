@@ -133,3 +133,18 @@ test('combat defeat round-trips with an unresolved encounter and cannot resume p
  assert.equal(endTurn(s),s);
  assert.equal(s.status,'defeat');
 });
+
+test('full exploration survives every shipped save version and excess cells are rejected',()=>{
+ for (const [size,rival,version] of [[11,false,1],[11,true,2],[11,true,3],[21,false,4],[21,true,5]]) {
+  const state=newGame(42,rival,size);
+  state.seen=state.map.flatMap((row,y)=>row.map((_,x)=>key(x,y)));
+  assert.equal(state.seen.length,size*size);
+  const envelope=JSON.parse(encodeSave(state));
+  envelope.version=version;
+  assert.deepEqual(decodeSave(JSON.stringify(envelope)),state);
+  const encoded=encodeSave(decodeSave(JSON.stringify(envelope)));
+  assert.deepEqual(decodeSave(encoded),state);
+  envelope.state.seen.push('0,0');
+  assert.throws(()=>decodeSave(JSON.stringify(envelope)));
+ }
+});
