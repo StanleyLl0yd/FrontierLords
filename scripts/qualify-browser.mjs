@@ -37,10 +37,15 @@ async function navigate(url){
 }
 async function viewport(width,height,mobile){
  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
- await cdp('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:1});
+ await cdp('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:2});
 }
 async function touch(x,y){
  await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+}
+async function dragTouch(x,y,dx,dy){
+ await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
  await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
 }
 try{
@@ -79,10 +84,30 @@ try{
   assert.equal(cell.backingPerCell,50);
   assert.equal(cell.w,cell.h);
   assert.ok(cell.backingPerCell>=50&&cell.backingPerCell<=50);
-  assert.ok(cell.displayPerCell>0,`displayed cell degenerate: ${cell.displayPerCell}px`);
+  assert.ok(cell.displayPerCell>=32,`displayed tile too small: ${cell.displayPerCell}px`);
+  if(width===390&&mobile){
+   const camera=()=>evaluate("(()=>{const c=document.querySelector('#map'),v=document.querySelector('#map-viewport');const r=c.getBoundingClientRect(),b=v.getBoundingClientRect();return {x:r.x-b.x,y:r.y-b.y,w:r.width,raw:localStorage.getItem('frontierlords.save'),hero:document.querySelector('#position').textContent}})()");
+   const first=await camera();
+   await evaluate("document.querySelector('#zoom-in').click();true");
+   const zoomed=await camera();assert.ok(zoomed.w>first.w);
+   const p=await evaluate("(()=>{const v=document.querySelector('#map-viewport');v.scrollIntoView({block:'center'});const r=v.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+   await dragTouch(p.x,p.y,65,-40);
+   const dragged=await camera();assert.notEqual(dragged.x,zoomed.x);assert.equal(dragged.raw,first.raw);assert.equal(dragged.hero,first.hero);
+   await evaluate("document.querySelector('#center-hero').click();true");
+   const centered=await camera();assert.notEqual(centered.x,dragged.x);assert.equal(centered.raw,first.raw);
+   await evaluate("document.querySelector('#zoom-out').click();true");
+   const out=await camera();assert.ok(Math.abs(out.w-first.w)<1);assert.equal(out.hero,first.hero);
+   const pair=(spread)=>[{x:p.x-spread,y:p.y,id:0},{x:p.x+spread,y:p.y,id:1}];
+   await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pair(25)});
+   await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pair(55)});
+   await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   const pinched=await camera();assert.ok(pinched.w>out.w);assert.equal(pinched.raw,first.raw);
+   await evaluate("document.querySelector('#center-hero').click();true");
+   console.log('PASS phone camera touch pan, zoom, center, no hero movement');
+  }
   const old=await evaluate("document.querySelector('#position').textContent");
   if(mobile){
-   const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();const cols=document.querySelectorAll('#text-map tr:first-child th').length-1;const rows=document.querySelectorAll('#text-map tr').length-1;return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/cols,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/rows}})()`);
+   const point=await evaluate(`(()=>{const b=document.querySelector('[data-move]:enabled');const [dx,dy]=b.dataset.move.split(',').map(Number);const [x,y]=document.querySelector('#position').textContent.match(/(\\d+), (\\d+)/).slice(1).map(Number);const c=document.querySelector('#map');document.querySelector('#map-viewport').scrollIntoView({block:'center'});const r=c.getBoundingClientRect();const cols=document.querySelectorAll('#text-map tr:first-child th').length-1;const rows=document.querySelectorAll('#text-map tr').length-1;return {x:r.left+c.clientLeft+(x-1+dx+.5)*c.clientWidth/cols,y:r.top+c.clientTop+(y-1+dy+.5)*c.clientHeight/rows}})()`);
    // A short landscape viewport may clip the target tile; use its corresponding direction button.
    if(point.y>=0&&point.y<height&&point.x>=0&&point.x<width)await touch(point.x,point.y);
    else{
@@ -90,7 +115,13 @@ try{
     await touch(b.x,b.y);
    }
   }else{
-   await evaluate("document.querySelector('#map').focus();true");
+   await evaluate("document.querySelector('#map').focus({preventScroll:true});true");
+   const left=await evaluate("document.querySelector('#map').style.left");
+   await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',modifiers:8});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',modifiers:8});
+   assert.notEqual(await evaluate("document.querySelector('#map').style.left"),left);
+   assert.equal(await evaluate("document.querySelector('#position').textContent"),old);
+   await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Home'});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Home'});
+
    const dir=await evaluate("document.querySelector('[data-move]:enabled').dataset.move");
    const key={'0,-1':'ArrowUp','0,1':'ArrowDown','-1,0':'ArrowLeft','1,0':'ArrowRight'}[dir];
    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key});
@@ -123,6 +154,8 @@ try{
  const fogPixels=()=>evaluate("(()=>{const c=document.querySelector('#map'),d=c.getContext('2d').getImageData(0,0,400,400).data;let hash=2166136261;for(let i=0;i<d.length;i++){if(i%4===3&&d[i]!==255)throw Error('transparent fog');hash=Math.imul(hash^d[i],16777619);}return hash>>>0;})()");
  const initial=await inspect();
  const initialFog=await fogPixels();
+ const miniFog=()=>evaluate("Array.from(document.querySelector('#minimap').getContext('2d').getImageData(0,0,20,20).data)");
+ const initialMiniFog=await miniFog();
  assert.equal(initial.editable,false);assert.ok(initial.draws>=1);assert.equal(JSON.parse(initial.raw).state.seed,905822282);
  assert.equal(JSON.parse(initial.raw).version,NEW_SAVE_VERSION);assert.equal(initial.mode,'classic');
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
@@ -131,7 +164,7 @@ try{
  const cancelled=await inspect();assert.equal(cancelled.raw,restored.raw);assert.equal(cancelled.seed,restored.seed);assert.equal(cancelled.draws,0);
  // Consume a fixture value only through confirmed new games.
  await evaluate("window.restartOk=true;document.querySelector('#restart').click();true");
- const rival=await inspect();assert.equal(await fogPixels(),initialFog,'Unexplored pixels must not depend on terrain or rival mode');assert.equal(JSON.parse(rival.raw).version,NEW_RIVAL_SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
+ const rival=await inspect();assert.equal(await fogPixels(),initialFog,'Unexplored pixels must not depend on terrain or rival mode');assert.deepEqual(await miniFog(),initialMiniFog,'Minimap fog must not depend on terrain or mode');assert.equal(JSON.parse(rival.raw).version,NEW_RIVAL_SAVE_VERSION);assert.equal(JSON.parse(rival.raw).state.seed,905822283);assert.notEqual(rival.seed,restored.seed);assert.ok(rival.draws>=1);
  await evaluate("document.querySelector('#scenario-mode').value='classic';document.querySelector('#restart').click();true");
  const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,NEW_SAVE_VERSION);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));

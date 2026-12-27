@@ -22,3 +22,34 @@ test('invalid dimensions produce no backing store',()=>{
  assert.equal(mapCanvasSize(11,0).backing,0);
  assert.equal(mapCanvasSize(11,-5).backing,0);
 });
+import {createCamera,centerCamera,resizeCamera,panCamera,zoomCamera,heroInCamera,drawMinimap} from '../public/map-canvas.mjs';
+
+test('phone starts with usable tiles and pan/zoom stay inside the world',()=>{
+ const c=createCamera(21,362,362,10,10);
+ assert.ok(c.tile>=32);assert.ok(heroInCamera(c,10,10));
+ const edge=panCamera(c,10000,10000);
+ assert.equal(edge.x,0);assert.equal(edge.y,0);
+ const far=panCamera(c,-10000,-10000);
+ assert.equal(far.x,21-362/c.tile);assert.equal(far.y,far.x);
+ const z=zoomCamera(c,1.5,90,120);
+ assert.ok(Math.abs((z.x+90/z.tile)-(c.x+90/c.tile))<1e-10);
+ assert.ok(Math.abs((z.y+120/z.tile)-(c.y+120/c.tile))<1e-10);
+ assert.ok(heroInCamera(centerCamera(far,10,10),10,10));
+ const resized=resizeCamera(c,780,780);
+ assert.ok(resized.tile*21>=780);
+ assert.ok(heroInCamera(resized,10,10));
+});
+test('minimap draws only explored terrain and a visible viewport rectangle',()=>{
+ const calls=[];
+ const ctx=new Proxy({},{
+  set(_,k,v){calls.push([k,v]);return true;},
+  get(_,k){return (...args)=>calls.push([k,...args]);}
+ });
+ const map=[['plains','water'],['forest','hills']];
+ const c=createCamera(2,80,80,0,0),seen=new Set(['0,0']);
+ const draw=m=>{calls.length=0;drawMinimap(ctx,m,seen,{x:0,y:0},{x:1,y:1},c,120,120);return structuredClone(calls)};
+ const first=draw(map);
+ assert.deepEqual(draw([['plains','hills'],['water','forest']]),first);
+ assert.equal(first.filter(c=>c[0]==='fillRect').length,3); // fog, explored terrain, hero
+ assert.equal(first.filter(c=>c[0]==='strokeRect').length,1);
+});

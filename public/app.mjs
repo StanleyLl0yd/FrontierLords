@@ -4,17 +4,19 @@ import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
 import {createSaveSlot} from './save-slot.mjs';
 import {translate} from './i18n.mjs';
-import {mapCanvasSize,CELL_PX} from './map-canvas.mjs';
+import {mapCanvasSize,CELL_PX,createCamera,centerCamera,resizeCamera,panCamera,zoomCamera,heroInCamera,drawMinimap} from './map-canvas.mjs';
 import {pointerCell} from './map-input.mjs';
 import {createMapRenderer,drawMarker} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 const el=id=>document.getElementById(id);
-if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')){
+if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
 }
 const canvas=el('map');
+const viewport=el('map-viewport'),minimap=el('minimap');
+let camera=null,cameraMap=null,lastHero=null;
 const drawMap=createMapRenderer(()=>document.createElement('canvas'));
 function resizeCanvas(mapSize){
  const {backing}=mapCanvasSize(mapSize);
@@ -23,7 +25,7 @@ function resizeCanvas(mapSize){
 let ctx=null;
 try{ctx=canvas.getContext('2d');}catch{}
 if(!ctx){
- canvas.hidden=true;el('map-help').hidden=true;el('map-fallback').hidden=false;el('map-details').open=true;
+ canvas.hidden=true;viewport.hidden=true;el('map-navigation').hidden=true;el('map-help').hidden=true;el('map-fallback').hidden=false;el('map-details').open=true;
 }
 let lang='en';
 try{if(localStorage.getItem('frontierlords.language')==='ru')lang='ru';}catch{}
@@ -51,6 +53,8 @@ function randomGame(rival=false){
  throw new Error('unable to generate a playable random map');
 }
 let state=restored.state??randomGame();
+let miniCtx=null;
+if(ctx){try{miniCtx=minimap.getContext('2d');}catch{}if(!miniCtx)minimap.hidden=true;}
 el('scenario-mode').value=state.rival?'rival':'classic';
 const saveMessages={
  empty:'save.empty',
@@ -80,6 +84,29 @@ const buildLabels={
 function blockedReason(){
  return state.status!=='playing'?'reason.ended':state.pendingEncounter?'reason.encounter':'';
 }
+function paintCamera(){
+ if(!ctx||!camera)return;
+ canvas.style.width=canvas.style.height=camera.size*camera.tile+'px';
+ canvas.style.left=-camera.x*camera.tile+'px';
+ canvas.style.top=-camera.y*camera.tile+'px';
+ if(miniCtx)drawMinimap(miniCtx,state.map,new Set(state.seen),state.hero,state.settlement,camera,minimap.width,minimap.height);
+}
+function fitCamera(){
+ if(!ctx)return;
+ const width=viewport.clientWidth,height=viewport.clientHeight;
+ if(!width||!height)return;
+ if(cameraMap!==state.map||!camera){
+  camera=createCamera(state.map.length,width,height,state.hero.x,state.hero.y);
+  cameraMap=state.map;
+ }else if(width!==camera.width||height!==camera.height)camera=resizeCamera(camera,width,height);
+ const heroKey=state.hero.x+','+state.hero.y;
+ if(lastHero!==heroKey&&!heroInCamera(camera,state.hero.x,state.hero.y))camera=centerCamera(camera,state.hero.x,state.hero.y);
+ lastHero=heroKey;
+ paintCamera();
+}
+function pan(dx,dy){if(camera){camera=panCamera(camera,dx,dy);paintCamera();}}
+function zoom(factor,x,y){if(camera){camera=zoomCamera(camera,factor,x,y);paintCamera();}}
+function centerHero(){if(camera){camera=centerCamera(camera,state.hero.x,state.hero.y);paintCamera();}}
 function renderMap(state,seen){
  resizeCanvas(state.map.length);
  const size=CELL_PX;
@@ -92,6 +119,7 @@ function renderMap(state,seen){
  if(ctx){
   drawMarker(ctx,'settlement',state.settlement.x,state.settlement.y,size);
   drawMarker(ctx,'hero',state.hero.x,state.hero.y,size);
+  fitCamera();
  }
 }
 function renderSettlement(){
@@ -181,14 +209,68 @@ el('restart').addEventListener('click',()=>{
 for(const b of buildButtons)b.addEventListener('click',()=>apply(buildStructure(state,b.dataset.build),'message.build'));
 for(const b of upgradeButtons)b.addEventListener('click',()=>apply(chooseHeroUpgrade(state,b.dataset.upgrade),'message.upgrade'));
 el('recruit').addEventListener('click',()=>apply(recruitTroop(state),'message.recruit'));
-canvas.addEventListener('click',e=>{
+// Drag/pinch gestures are consumed before considering a movement tap.
+const pointers=new Map();
+let gesture=false,origin=null;
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!camera)return;
+ canvas.focus({preventScroll:true});
+ canvas.setPointerCapture(e.pointerId);
+ const point={x:e.clientX,y:e.clientY};
+ if(!pointers.size){gesture=false;origin=point;}
+ else gesture=true;
+ pointers.set(e.pointerId,point);
+});
+canvas.addEventListener('pointermove',e=>{
+ const old=pointers.get(e.pointerId);
+ if(!old)return;
+ const point={x:e.clientX,y:e.clientY};
+ if(pointers.size===2){
+  const other=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1];
+  const before=distance(old,other),after=distance(point,other),r=viewport.getBoundingClientRect();
+  if(before>0&&after>0){
+   pan((point.x-old.x)/2,(point.y-old.y)/2);
+   zoom(after/before,(point.x+other.x)/2-r.left-viewport.clientLeft,(point.y+other.y)/2-r.top-viewport.clientTop);
+  }
+ }else if(pointers.size===1){
+  if(!gesture&&distance(origin,point)>6){gesture=true;pan(point.x-origin.x,point.y-origin.y);}
+  else if(gesture)pan(point.x-old.x,point.y-old.y);
+ }
+ pointers.set(e.pointerId,point);
+});
+canvas.addEventListener('pointerup',e=>{
+ if(!pointers.has(e.pointerId))return;
+ const tap=!gesture&&pointers.size===1&&distance(origin,{x:e.clientX,y:e.clientY})<=6;
+ pointers.delete(e.pointerId);
+ if(!tap)return;
+ const r=viewport.getBoundingClientRect();
+ if(e.clientX<r.left+viewport.clientLeft||e.clientY<r.top+viewport.clientTop||e.clientX>=r.left+viewport.clientLeft+viewport.clientWidth||e.clientY>=r.top+viewport.clientTop+viewport.clientHeight)return;
  const cell=pointerCell(canvas.getBoundingClientRect(),canvas.clientLeft,canvas.clientTop,canvas.clientWidth,canvas.clientHeight,e.clientX,e.clientY,state.map[0].length,state.map.length);
  if(cell)apply(moveHero(state,cell.x-state.hero.x,cell.y-state.hero.y),'message.moved');
 });
+for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{if(pointers.has(e.pointerId)){gesture=true;pointers.delete(e.pointerId);}});
+canvas.addEventListener('wheel',e=>{
+ if(!camera)return;
+ e.preventDefault();
+ const r=viewport.getBoundingClientRect();
+ zoom(e.deltaY<0?1.2:1/1.2,e.clientX-r.left-viewport.clientLeft,e.clientY-r.top-viewport.clientTop);
+},{passive:false});
 canvas.addEventListener('keydown',e=>{
  const move=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]})[e.key];
- if(move){e.preventDefault();apply(moveHero(state,...move),'message.moved');}
+ if(move){e.preventDefault();if(e.shiftKey){if(camera)pan(-move[0]*camera.tile*2,-move[1]*camera.tile*2);}else apply(moveHero(state,...move),'message.moved');}
+ else if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();zoom(e.key==='-'?1/1.25:1.25);}
+ else if(e.key==='Home'){e.preventDefault();centerHero();}
 });
+el('zoom-in').addEventListener('click',()=>zoom(1.25));
+el('zoom-out').addEventListener('click',()=>zoom(1/1.25));
+el('center-hero').addEventListener('click',centerHero);
+minimap.addEventListener('click',e=>{
+ if(!camera)return;
+ const cell=pointerCell(minimap.getBoundingClientRect(),minimap.clientLeft,minimap.clientTop,minimap.clientWidth,minimap.clientHeight,e.clientX,e.clientY,camera.size,camera.size);
+ if(cell){camera=centerCamera(camera,cell.x,cell.y);paintCamera();}
+});
+if(ctx)new ResizeObserver(fitCamera).observe(viewport);
 el('language').addEventListener('change',()=>{
  lang=el('language').value==='ru'?'ru':'en';
  try{localStorage.setItem('frontierlords.language',lang);}catch{}

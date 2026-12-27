@@ -17,7 +17,7 @@ Frontier Lords is a solo, turn-based fantasy game about building a settlement on
 
 **[Open Frontier Lords in your browser.](https://stanleyll0yd.github.io/FrontierLords/)**
 
-Click or tap a neighboring tile to move, use the arrow keys while the map has focus, or pick a direction button. The text map spells out the terrain and markers. You can play in English or Russian.
+Click or tap a neighboring tile to move, use the arrow keys while the map has focus, or pick a direction button. Drag to pan the map, use the zoom buttons, wheel or pinch to zoom, and center on the hero or select a location on the fog-respecting minimap. Shift+arrow keys pan; Home centers on the hero. The text map spells out the terrain and markers. You can play in English or Russian.
 
 Your progress saves in this browser on this device. There are no accounts, no cloud saves, and no telemetry—return in the same browser and carry on.
 
