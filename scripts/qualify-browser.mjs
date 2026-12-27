@@ -6,7 +6,8 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
-import {NEW_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION} from '../src/save.mjs';
+import {NEW_SAVE_VERSION,NEW_RIVAL_SAVE_VERSION,encodeSave} from '../src/save.mjs';
+import {newGame} from '../src/game.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const tmp=mkdtempSync(join(tmpdir(),'frontier-browser-'));
@@ -174,6 +175,23 @@ try{
  assert.equal((await inspect()).raw,'broken-save');
  await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:randomFixture.identifier});
  console.log('PASS random map start, both modes, cancelled restart, reload and unreadable save protection');
+ // Small visual samples of a disposable deterministic world, only in exact-head PR logs.
+ if(process.env.GITHUB_EVENT_NAME==='pull_request'&&process.env.GITHUB_JOB==='pr_head'){
+  const base=newGame(5,true);
+  const preview={...base,turn:10,hero:{...base.hero,x:11},settlement:{...base.settlement,buildings:{farm:2,lumberMill:1,barracks:1},troops:2},
+   seen:base.map.flatMap((row,y)=>row.map((_,x)=>[x,y])).filter(([x,y])=>x>=3&&x<=17&&y>=3&&y<=17).map(([x,y])=>x+','+y),rival:['8,9','13,12']};
+  const raw=encodeSave(preview);
+  for(const [width,height,mobile] of [[1280,720,false],[390,844,true]]){
+   await viewport(width,height,mobile);
+   await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(raw)+");true");
+   await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+   const clip=await evaluate("(()=>{const v=document.querySelector('#map-viewport'),r=v.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:innerWidth>500?.65:1}})()");
+   const shot=await cdp('Page.captureScreenshot',{format:'jpeg',quality:42,captureBeyondViewport:true,clip});
+   assert.ok(shot.data.length>1000);
+   console.log('FRONTIER_VISUAL_'+width+' '+shot.data);
+  }
+ }
+
  for(const failure of ['null','throw']){
   const script=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:failure==='null'?'HTMLCanvasElement.prototype.getContext=()=>null':'HTMLCanvasElement.prototype.getContext=()=>{throw Error("disabled")}'}); 
   await viewport(390,844,true);
