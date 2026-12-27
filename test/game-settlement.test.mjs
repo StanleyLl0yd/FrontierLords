@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,buildStructure,recruitTroop,endTurn} from '../src/game.mjs';
 test('baseline production unchanged and farm bonus counted once',()=>{
- const s=newGame();
+ const s=newGame(42,false,21,'balanced');
  assert.deepEqual(endTurn(s).resources,{food:11,wood:10,gold:5});
  const f=buildStructure(s,'farm');
  assert.deepEqual(f.resources,{food:12,wood:3,gold:2});
@@ -13,7 +13,7 @@ test('baseline production unchanged and farm bonus counted once',()=>{
  assert.deepEqual(endTurn(f).resources,{food:13,wood:5,gold:3});
 });
 test('recruitment, upkeep and rejected orders',()=>{
- const s={...newGame(),resources:{food:20,wood:20,gold:20}};
+ const s={...newGame(42,false,21,'balanced'),resources:{food:20,wood:20,gold:20}};
  assert.equal(recruitTroop(s),s);
  assert.equal(buildStructure(s,'constructor'),s);
  const b=buildStructure(s,'barracks');

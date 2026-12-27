@@ -25,6 +25,7 @@ export const MAX_SEED=0xffffffff;
 // Expanded 21x21 rules are frozen for save v4–v7.
 export const CLUSTERED_PROFILE="clustered";
 export const BALANCED_PROFILE="balanced";
+export const LIVING_PROFILE="living";
 export const NEW_MAP_SIZE=21;
 export const NEW_CENTER=Math.floor(NEW_MAP_SIZE/2);
 export const NEW_TURN_LIMIT=60;
@@ -43,10 +44,10 @@ export function objectiveForSize(size){
  return size===LEGACY_MAP_SIZE?OBJECTIVE:NEW_OBJECTIVE;
 }
 export function objectiveForProfile(size,profile){
- return profile===BALANCED_PROFILE?BALANCED_OBJECTIVE:objectiveForSize(size);
+ return profile===BALANCED_PROFILE||profile===LIVING_PROFILE?BALANCED_OBJECTIVE:objectiveForSize(size);
 }
 export function meetsObjectiveForProfile(size,profile,explored,resources,settlement,hero){
- if(profile!==BALANCED_PROFILE)return meetsObjectiveForSize(size,explored,resources);
+ if(profile!==BALANCED_PROFILE&&profile!==LIVING_PROFILE)return meetsObjectiveForSize(size,explored,resources);
  const objective=BALANCED_OBJECTIVE;
  if(!(explored>=objective.explored&&resources.wood>=objective.wood&&resources.gold>=objective.gold))return false;
  const b=settlement.buildings;

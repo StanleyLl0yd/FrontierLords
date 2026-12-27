@@ -35,13 +35,17 @@ export function heroInCamera(camera,x,y){
  return x>=camera.x&&y>=camera.y&&x+1<=camera.x+camera.width/camera.tile&&y+1<=camera.y+camera.height/camera.tile;
 }
 const MINI_COLORS=Object.freeze({plains:'#a8b870',forest:'#426e4a',hills:'#b99a61',water:'#4985a0'});
-export function drawMinimap(ctx,map,seen,hero,settlement,camera,width,height){
+export function drawMinimap(ctx,map,seen,hero,settlement,camera,width,height,sites={},resolvedSites=[]){
  const size=map.length,sx=width/size,sy=height/size;
  ctx.fillStyle='#252b29';ctx.fillRect(0,0,width,height);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   if(!seen.has(x+','+y))continue;
   ctx.fillStyle=MINI_COLORS[map[y][x]];
   ctx.fillRect(x*sx,y*sy,sx,sy);
+ }
+ const resolved=new Set(resolvedSites);
+ for(const k of Object.keys(sites))if(seen.has(k)&&!resolved.has(k)){
+  const [x,y]=k.split(',').map(Number);ctx.fillStyle='#ffdd74';ctx.fillRect((x+.25)*sx,(y+.25)*sy,sx*.5,sy*.5);
  }
  for(const [marker,color] of [[settlement,'#e4c88c'],[hero,'#f4f6fb']]){
   if(!seen.has(marker.x+','+marker.y))continue;
