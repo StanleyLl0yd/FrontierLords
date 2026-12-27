@@ -1,10 +1,11 @@
 import { createMap, createClusteredMap } from './map.mjs';
 import { resolveProduction } from './economy.mjs';
 import { encounterAt, resolveCombat } from './combat.mjs';
+import {createSites,availableSite,SITE_REWARDS} from './sites.mjs';
 
 import { createSettlement, build, recruit, settlementProduction, settlementUpkeep } from './settlement.mjs';
 
-import {BALANCED_PROFILE,CLUSTERED_PROFILE,NEW_MAP_SIZE,LEGACY_MAP_SIZE,NEW_CENTER,NEW_TURN_LIMIT,NEW_OBJECTIVE,NEW_RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,centerForSize,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize,meetsObjectiveForProfile,levelForExperience} from './rules.mjs';
+import {BALANCED_PROFILE,CLUSTERED_PROFILE,LIVING_PROFILE,NEW_MAP_SIZE,LEGACY_MAP_SIZE,NEW_CENTER,NEW_TURN_LIMIT,NEW_OBJECTIVE,NEW_RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN,BASE_MOVES,GATHER_FOOD,centerForSize,turnLimitForSize,objectiveForSize,rivalGoalForSize,rivalAccelerationForSize,meetsObjectiveForProfile,levelForExperience} from './rules.mjs';
 export {NEW_RIVAL_GOAL as RIVAL_GOAL,NEW_RIVAL_ACCELERATION_TURN as RIVAL_ACCELERATION_TURN} from './rules.mjs';
 
 const key = (x,y) => x + ',' + y;
@@ -24,15 +25,15 @@ function reveal(map, seen, x, y) {
 function heroUpgrades(state) {
   return {command:0,scout:0,...state.hero.upgrades};
 }
-export function newGame(seed=42, rival=false, size=NEW_MAP_SIZE, profile=BALANCED_PROFILE) {
+export function newGame(seed=42, rival=false, size=NEW_MAP_SIZE, profile=LIVING_PROFILE) {
   const actualSize=size===LEGACY_MAP_SIZE?LEGACY_MAP_SIZE:NEW_MAP_SIZE;
   if (actualSize===LEGACY_MAP_SIZE) profile=null;
-  if (profile!==null && profile!==CLUSTERED_PROFILE && profile!==BALANCED_PROFILE) throw new RangeError("unknown world profile");
+  if (profile!==null && profile!==CLUSTERED_PROFILE && profile!==BALANCED_PROFILE && profile!==LIVING_PROFILE) throw new RangeError("unknown world profile");
   const map=(profile?createClusteredMap:createMap)(actualSize,actualSize,seed);
   const x=centerForSize(actualSize),y=centerForSize(actualSize);
   return {seed,map,turn:1,hero:{x,y,moves:BASE_MOVES,level:1,experience:0,upgrades:{command:0,scout:0}},settlement:{...createSettlement(),x,y},
     resources:{food:12,wood:8,gold:4},seen:reveal(map,[],x,y),
-    pendingEncounter:null,resolvedEncounters:[],status:'playing',...(profile?{profile}:{}),...(rival?{rival:[]}: {})};
+    pendingEncounter:null,resolvedEncounters:[],status:'playing',...(profile?{profile}:{}),...(profile===LIVING_PROFILE?{sites:createSites(map,seed),resolvedSites:[]}:{}),...(rival?{rival:[]}: {})};
 }
 export function moveHero(state,dx,dy) {
   if (state.status !== 'playing' || state.pendingEncounter || !Number.isInteger(dx) || !Number.isInteger(dy) ||
@@ -96,7 +97,7 @@ export function chooseHeroUpgrade(state,type) {
 }
 export function endTurn(state) {
   if (state.status!=='playing' || state.pendingEncounter) return state;
-  const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
+  const resources=resolveProduction(state.resources,settlementProduction(state.settlement,state.profile),settlementUpkeep(state.settlement));
   const size=mapSize(state);
   const won=meetsObjectiveForProfile(size,state.profile,state.seen.length,resources,state.settlement,state.hero);
   let rival=state.rival && expandRival(state);
@@ -139,4 +140,15 @@ export function retreatEncounter(state) {
   if (state.status!=='playing' || !state.pendingEncounter) return state;
   const {fromX,fromY}=state.pendingEncounter;
   return {...state,hero:{...state.hero,x:fromX,y:fromY,moves:0},pendingEncounter:null};
+}
+export function investigateSite(state){
+ if(state.status!=='playing'||state.pendingEncounter||state.hero.moves===0)return state;
+ const kind=availableSite(state);
+ if(!kind)return state;
+ const coordinate=key(state.hero.x,state.hero.y);
+ if(encounterAt(state.seed,state.hero.x,state.hero.y,mapSize(state))&&!state.resolvedEncounters.includes(coordinate))return state;
+ const reward=SITE_REWARDS[kind],experience=state.hero.experience+reward.experience;
+ return {...state,hero:{...state.hero,moves:state.hero.moves-1,experience,level:levelForExperience(experience)},
+  resources:{...state.resources,gold:state.resources.gold+reward.gold,wood:state.resources.wood+reward.wood},
+  resolvedSites:[...state.resolvedSites,coordinate]};
 }

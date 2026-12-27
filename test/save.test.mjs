@@ -136,8 +136,8 @@ test('combat defeat round-trips with an unresolved encounter and cannot resume p
 });
 
 test('full exploration survives every shipped save version and excess cells are rejected',()=>{
- for (const [size,rival,version] of [[11,false,1],[11,true,2],[11,true,3],[21,false,4],[21,true,5],[21,false,6],[21,true,7],[21,false,8],[21,true,9]]) {
-  const state=version<6?newGame(42,rival,size,null):version<8?newGame(42,rival,size,'clustered'):newGame(42,rival,size);
+ for (const [size,rival,version] of [[11,false,1],[11,true,2],[11,true,3],[21,false,4],[21,true,5],[21,false,6],[21,true,7],[21,false,8],[21,true,9],[21,false,10],[21,true,11]]) {
+  const state=version<6?newGame(42,rival,size,null):version<8?newGame(42,rival,size,'clustered'):version<10?newGame(42,rival,size,'balanced'):newGame(42,rival,size);
   state.seen=state.map.flatMap((row,y)=>row.map((_,x)=>key(x,y)));
   assert.equal(state.seen.length,size*size);
   const envelope=JSON.parse(encodeSave(state));
@@ -175,7 +175,7 @@ test('v1/v3/v4/v5 fixtures retain their exact prior bytes, v6/v7 rebuild the clu
 
 test('new victory validates development requirements without changing v6/v7',()=>{
  for(const rival of [false,true]){
-  const old=newGame(42,rival,21,'clustered'),state=newGame(42,rival);
+  const old=newGame(42,rival,21,'clustered'),state=newGame(42,rival,21,'balanced');
   assert.deepEqual(state.map,old.map);
   assert.equal(JSON.parse(encodeSave(state)).version,rival?9:8);
   assert.deepEqual(decodeSave(encodeSave(state)),state);

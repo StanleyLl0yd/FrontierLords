@@ -53,3 +53,13 @@ test('minimap draws only explored terrain and a visible viewport rectangle',()=>
  assert.equal(first.filter(c=>c[0]==='fillRect').length,3); // fog, explored terrain, hero
  assert.equal(first.filter(c=>c[0]==='strokeRect').length,1);
 });
+
+test('minimap never draws undiscovered or resolved exploration sites',()=>{
+ const calls=[],ctx=new Proxy({},{set(_,k,v){calls.push([k,v]);return true;},get(_,k){return (...args)=>calls.push([k,...args]);}});
+ const map=[['plains','hills'],['forest','hills']],camera=createCamera(2,80,80,0,0),seen=new Set(['0,0','1,0']);
+ const draw=(sites,done=[])=>{calls.length=0;drawMinimap(ctx,map,seen,{x:0,y:0},{x:0,y:0},camera,120,120,sites,done);return structuredClone(calls)};
+ const plain=draw({});
+ assert.deepEqual(draw({'1,1':'cave'}),plain);
+ assert.deepEqual(draw({'1,0':'treasure'},['1,0']),plain);
+ assert.notDeepEqual(draw({'1,0':'treasure'}),plain);
+});

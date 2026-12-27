@@ -180,6 +180,10 @@ try{
  // Different seeds must produce exactly the same opaque fog in the real app.
  const fogPixels=()=>evaluate("(()=>{const c=document.querySelector('#map'),d=c.getContext('2d').getImageData(0,0,400,400).data;let hash=2166136261;for(let i=0;i<d.length;i++){if(i%4===3&&d[i]!==255)throw Error('transparent fog');hash=Math.imul(hash^d[i],16777619);}return hash>>>0;})()");
  const initial=await inspect();
+ // Both actual worlds place distinct hidden sites at 0,3; neither leaks into the text or pixels.
+ assert.notEqual(newGame(905822282).sites['0,3'],newGame(905822283,true).sites['0,3']);
+ assert.ok(newGame(905822282).sites['0,3']&&newGame(905822283,true).sites['0,3']);
+ assert.equal(await evaluate("document.querySelector('#text-map').rows[4].cells[1].textContent"),'Unknown');
  const initialFog=await fogPixels();
  const miniFog=()=>evaluate("Array.from(document.querySelector('#minimap').getContext('2d').getImageData(0,0,20,20).data)");
  const initialMiniFog=await miniFog();
@@ -196,6 +200,41 @@ try{
  const classic=await inspect();assert.equal(JSON.parse(classic.raw).state.seed,905822284);assert.equal(JSON.parse(classic.raw).version,NEW_SAVE_VERSION);assert.ok(classic.draws>=1);assert.notEqual(classic.seed,rival.seed);
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
  const last=await inspect();assert.equal(last.raw,classic.raw);assert.equal(last.seed,classic.seed);assert.equal(last.draws,0);
+ // Use a disposable explored site fixture to exercise the exact packaged UI, reward and save.
+ const siteWorld=newGame(42),[siteKey]=Object.entries(siteWorld.sites).find(([,kind])=>kind==='treasure');
+ const [siteX,siteY]=siteKey.split(',').map(Number);
+ const siteState={...siteWorld,hero:{...siteWorld.hero,x:siteX,y:siteY},seen:siteWorld.map.flatMap((row,y)=>row.map((_,x)=>x+','+y))};
+ await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(encodeSave(siteState))+");true");
+ await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+ assert.equal(await evaluate("document.querySelector('#site-panel').hidden"),false);
+ assert.ok((await evaluate("document.querySelector('#site-info').textContent")).includes('Treasure'));
+ assert.equal(await evaluate("document.querySelector('#investigate').disabled"),false);
+ await evaluate("document.querySelector('[data-build=farm]').click();true");
+ assert.ok((await evaluate("document.querySelector('#gold-flow').textContent")).startsWith('+2'));
+ await evaluate("document.querySelector('#language').value='ru';document.querySelector('#language').dispatchEvent(new Event('change'));true");
+ assert.ok((await evaluate("document.querySelector('#site-info').textContent")).includes('Сокровище'));
+ const siteBefore=JSON.parse((await inspect()).raw);
+ const sitePixels=()=>evaluate("(()=>{const d=document.querySelector('#map').getContext('2d').getImageData("+siteX*50+","+siteY*50+",50,50).data;let h=2166136261;for(const x of d)h=Math.imul(h^x,16777619);return h>>>0;})()");
+ const beforePixels=await sitePixels();
+ await evaluate("document.querySelector('#investigate').click();true");
+ const collected=JSON.parse((await inspect()).raw);
+ assert.equal(collected.state.resources.gold,siteBefore.state.resources.gold+6);
+ assert.equal(collected.state.hero.moves,siteBefore.state.hero.moves-1);
+ assert.deepEqual(collected.state.resolvedSites,[siteKey]);assert.notEqual(await sitePixels(),beforePixels);
+ assert.equal(await evaluate("document.querySelector('#site-panel').hidden"),true);
+ await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('восстановлено')"));
+ assert.deepEqual(JSON.parse((await inspect()).raw),collected);
+ assert.equal(await evaluate("document.querySelector('#investigate').disabled"),true);
+ await evaluate("document.querySelector('#language').value='en';document.querySelector('#language').dispatchEvent(new Event('change'));true");
+ const oldWorld=newGame(42,false,21,'balanced');
+ await evaluate("localStorage.setItem('frontierlords.save',"+JSON.stringify(encodeSave(oldWorld))+");true");
+ await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('restored')"));
+ assert.equal(JSON.parse((await inspect()).raw).version,8);
+ assert.equal(await evaluate("document.querySelector('#site-legend').hidden"),true);
+ await evaluate("document.querySelector('[data-build=farm]').click();true");
+ assert.ok((await evaluate("document.querySelector('#gold-flow').textContent")).startsWith('+1'));
+ console.log('PASS site discovery, localized reward, actual Canvas removal, save restore and frozen v8 income');
+
  await evaluate("localStorage.setItem('frontierlords.save','broken-save');true");
  await cdp('Page.reload');await eventually(()=>evaluate("document.querySelector('#save-status')?.textContent?.includes('Autosave paused')"));
  assert.equal((await inspect()).raw,'broken-save');

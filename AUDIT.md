@@ -1,5 +1,11 @@
 # FrontierLords repository qualification
 
+## Incremental qualification of 1.1.0 (2026-12-27)
+
+- Gold income in new v10/v11 worlds is 1 plus total building levels. Twelve paired runs (six identical seeds, both modes, no site rewards, independent of mandatory building checks): wood/gold goals reached on turn 26 without building versus turn 20 with development in all twelve; exploration plus resources on turns 26–27 versus 20–21. Neither strategy logged completely idle or gold-only idle turns; simulated strategies use full map knowledge. Twelve legal developed runs with sites won on turns 19–24. Human duration and economic pacing remain subject to playtest.
+- New worlds add deterministic reachable caves, treasure, ruins and mines. One action and one-time rewards; caves reuse existing combat. All old rules and maps remain frozen. Differential execution against exact prior main f4fcc22f4545b5e976c42c379b3318219287753bb96f83023d2015147a61d4c9: 256 legacy worlds, 19,125 equal states with identical encoded bytes and decoded states. Full-map round trips cover all eleven versions; 142 local tests passed.
+- Browser qualification expanded to the actual packaged app, including hidden-site fog, visible site interaction, localized reward, save restore and frozen v8 income. Local Chromium launcher is installed but its executable is missing; browser results require GitHub CI. This is an incremental review, not a new independent full-tree audit. Independent full-tree review and physical playtest remain pending; no release authorization.
+
 ## Follow-up review of 1.0.5 (2026-12-27)
 
 Owner supplied a separate diff-only review; it did not run CI, tests or the browser and is not an independent full-tree audit. Confirmed on main `ac7d76bc258952289e384476d1fb034ace5a2e59a7db844dafde47c73c7f23f9`:

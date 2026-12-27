@@ -1,15 +1,16 @@
-import {BASE_MOVES,GATHER_FOOD,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,turnLimitForSize,objectiveForProfile,rivalGoalForSize,rivalAccelerationForSize} from './src/rules.mjs';
-import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter} from './src/game.mjs';
+import {BASE_MOVES,GATHER_FOOD,LIVING_PROFILE,MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,turnLimitForSize,objectiveForProfile,rivalGoalForSize,rivalAccelerationForSize} from './src/rules.mjs';
+import {newGame,moveHero,gatherFood,endTurn,buildStructure,recruitTroop,fightEncounter,retreatEncounter,heroUpgradePoints,chooseHeroUpgrade,predictEncounter,investigateSite} from './src/game.mjs';
 import {settlementProduction,settlementUpkeep} from './src/settlement.mjs';
 import {encodeSave,decodeSave} from './src/save.mjs';
 import {createSaveSlot} from './save-slot.mjs';
 import {translate} from './i18n.mjs';
 import {mapCanvasSize,CELL_PX,createCamera,centerCamera,resizeCamera,panCamera,zoomCamera,heroInCamera,drawMinimap} from './map-canvas.mjs';
 import {pointerCell} from './map-input.mjs';
-import {createMapRenderer,drawMarker} from './map-art.mjs';
+import {createMapRenderer,drawMarker,drawFutureObject} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
+import {availableSite,SITE_REWARDS} from './src/sites.mjs';
 const el=id=>document.getElementById(id);
-if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')){
+if(el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')||!el('site-panel')||!el('investigate')){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -49,7 +50,7 @@ const restored=slot.restore();
 function randomGame(rival=false){
  for(let attempt=0;attempt<256;attempt+=1){
   const state=newGame(crypto.getRandomValues(new Uint32Array(1))[0],rival);
-  if(isPlayableMap(state.map,objectiveForProfile(state.map.length,state.profile).explored))return state;
+  if(isPlayableMap(state.map,objectiveForProfile(state.map.length,state.profile).explored)&&(!state.sites||Object.keys(SITE_REWARDS).every(kind=>Object.values(state.sites).includes(kind))))return state;
  }
  throw new Error('unable to generate a playable random map');
 }
@@ -90,7 +91,7 @@ function paintCamera(){
  canvas.style.width=canvas.style.height=camera.size*camera.tile+'px';
  canvas.style.left=-camera.x*camera.tile+'px';
  canvas.style.top=-camera.y*camera.tile+'px';
- if(miniCtx)drawMinimap(miniCtx,state.map,new Set(state.seen),state.hero,state.settlement,camera,minimap.width,minimap.height);
+ if(miniCtx)drawMinimap(miniCtx,state.map,new Set(state.seen),state.hero,state.settlement,camera,minimap.width,minimap.height,state.sites,state.resolvedSites);
 }
 function fitCamera(){
  if(!ctx)return;
@@ -113,6 +114,8 @@ function renderMap(state,seen){
  const size=CELL_PX;
  if(ctx){
   drawMap(ctx,state.map,seen,size);
+  const resolved=new Set(state.resolvedSites??[]);
+  for(const [k,kind] of Object.entries(state.sites??{}))if(seen.has(k)&&!resolved.has(k)){const [x,y]=k.split(',').map(Number);drawFutureObject(ctx,kind,x,y,size);}
  }
  for(const k of state.rival??[]){
   if(ctx&&seen.has(k)){const [x,y]=k.split(',').map(Number);drawMarker(ctx,'rival',x,y,size);}
@@ -124,7 +127,7 @@ function renderMap(state,seen){
  }
 }
 function renderSettlement(){
- const s=state.settlement,p=settlementProduction(s),u=settlementUpkeep(s);
+ const s=state.settlement,p=settlementProduction(s,state.profile),u=settlementUpkeep(s);
  for(const type of ['food','wood','gold']){
   el(type+'-stock').textContent=state.resources[type];
   el(type+'-flow').textContent=t('hud.flow',p[type],u[type]);
@@ -145,7 +148,7 @@ function renderSettlement(){
  el('troops').textContent=t('settlement.troops',s.troops,TROOPS_PER_BARRACKS*s.buildings.barracks);
  for(const b of buildButtons){
   const type=b.dataset.build,level=s.buildings[type];
-  el(type+'-level').textContent=t('building.level',level,MAX_BUILDING_LEVEL);
+  el(type+'-level').textContent=t('building.level',level,MAX_BUILDING_LEVEL)+(state.profile===LIVING_PROFILE?' · '+t('building.goldIncome',level):'');
   b.textContent=t(level>0?upgradeLabels[type]:buildLabels[type],BUILD_COSTS[type].wood,BUILD_COSTS[type].gold);
   b.disabled=buildStructure(state,type)===state;
   el(type+'-reason').textContent=b.disabled?t(blockedReason()||(level>=MAX_BUILDING_LEVEL?'reason.maximum':'reason.resources')):'';
@@ -158,6 +161,8 @@ function render(){
  renderMap(state,seen);
  el('rival-status').hidden=el('rival-legend').hidden=!state.rival;
  if(state.rival){const rg=rivalGoalForSize(state.map.length);const ra=rivalAccelerationForSize(state.map.length);el('rival-status').textContent=t('rival.status',state.rival.length,rg,ra);}
+ el('site-legend').hidden=!state.sites;
+ const resolvedSites=new Set(state.resolvedSites??[]);
  const table=el('text-map'),rows=[];
  const head=document.createElement('tr');
  for(let x=0;x<=state.map[0].length;x++){const th=document.createElement('th');th.scope='col';th.textContent=x||' ';head.append(th);}
@@ -170,6 +175,7 @@ function render(){
    if(x===state.settlement.x&&y===state.settlement.y)labels.push(t('settlement.title'));
    if(x===state.hero.x&&y===state.hero.y)labels.push(t('map.hero'));
    if(seen.has(k)&&state.rival?.includes(k))labels.push(t('map.rival'));
+   if(seen.has(k)&&state.sites?.[k]&&!resolvedSites.has(k))labels.push(t('site.'+state.sites[k]));
    td.textContent=labels.join(' · ');row.append(td);
   }
   rows.push(row);
@@ -188,6 +194,13 @@ function render(){
   const result=predictEncounter(state);
   el('encounter').textContent=t('encounter.prediction',e.strength,result.playerStrength,t(result.victory?'encounter.victory':'encounter.defeat'),result.troopLosses,e.rewardGold,e.experience);
  }else el('encounter').textContent=t('encounter.none');
+ const kind=availableSite(state);
+ el('site-panel').hidden=!kind;
+ if(kind){
+  const reward=SITE_REWARDS[kind];
+  el('site-info').textContent=t('site.'+kind)+' · '+t('site.reward.'+kind,reward.gold,reward.wood,reward.experience);
+ }
+ el('investigate').disabled=investigateSite(state)===state;
  renderSettlement();
 }
 function showMessage(){
@@ -201,6 +214,7 @@ function apply(next,action){
  render();
 }
 for(const b of buttons)b.addEventListener('click',()=>apply(moveHero(state,...b.dataset.move.split(',').map(Number)),'message.moved'));
+el('investigate').addEventListener('click',()=>{const kind=availableSite(state);if(kind)apply(investigateSite(state),'site.done.'+kind);});
 el('gather').addEventListener('click',()=>apply(gatherFood(state),'message.gathered'));
 el('end').addEventListener('click',()=>apply(endTurn(state),'message.turn'));
 el('fight').addEventListener('click',()=>apply(fightEncounter(state),'message.fight'));

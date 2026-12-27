@@ -1,4 +1,4 @@
-import {MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST} from './rules.mjs';
+import {MAX_BUILDING_LEVEL,TROOPS_PER_BARRACKS,BUILD_COSTS,RECRUIT_COST,LIVING_PROFILE} from './rules.mjs';
 
 const isObject = (value) => value !== null && typeof value === 'object';
 
@@ -97,7 +97,7 @@ export function recruit(settlement, resources) {
   };
 }
 
-export function settlementProduction(settlement) {
+export function settlementProduction(settlement,profile) {
   validateSettlement(settlement);
 
   const { farm, lumberMill } = settlement.buildings;
@@ -105,7 +105,7 @@ export function settlementProduction(settlement) {
   return {
     food: 3 + 2 * farm,
     wood: 2 + 2 * lumberMill,
-    gold: 1,
+    gold: 1 + (profile===LIVING_PROFILE ? farm+lumberMill+settlement.buildings.barracks : 0),
   };
 }
 
