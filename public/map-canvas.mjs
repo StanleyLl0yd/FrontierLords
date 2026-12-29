@@ -3,13 +3,14 @@ export const CELL_PX=50;
 export function mapCanvasSize(mapSize,cellPx=CELL_PX){
  const size=Number.isInteger(mapSize)&&mapSize>0?mapSize:0;
  const px=Number.isInteger(cellPx)&&cellPx>0?cellPx:0;
- return{size,backing:size>0&&px>0?size*px:0};
+ return{size,backing:size*px};
 }
 // Camera coordinates are in world tiles; tile size is in CSS pixels.
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 function constrain(camera){
  const {size,width,height}=camera;
- const tile=clamp(camera.tile,Math.max(width,height)/size,Math.max(96,Math.max(width,height)/size));
+ const minimum=Math.max(width,height)/size;
+ const tile=clamp(camera.tile,minimum,Math.max(96,minimum));
  return {...camera,tile,x:clamp(camera.x,0,Math.max(0,size-width/tile)),y:clamp(camera.y,0,Math.max(0,size-height/tile))};
 }
 export function centerCamera(camera,x,y){
@@ -52,8 +53,8 @@ export function drawMinimap(ctx,map,seen,hero,settlement,camera,width,height,sit
   ctx.fillStyle=color;ctx.fillRect(marker.x*sx,marker.y*sy,sx,sy);
  }
  ctx.strokeStyle='#f0daa0';ctx.lineWidth=1.5;
- const left=camera.x*sx,top=camera.y*sy;
+ const left=Math.max(.75,camera.x*sx),top=Math.max(.75,camera.y*sy);
  const right=Math.min(width,(camera.x+camera.width/camera.tile)*sx);
  const bottom=Math.min(height,(camera.y+camera.height/camera.tile)*sy);
- ctx.strokeRect(Math.max(.75,left),Math.max(.75,top),Math.max(0,right-Math.max(.75,left)-.75),Math.max(0,bottom-Math.max(.75,top)-.75));
+ ctx.strokeRect(left,top,Math.max(0,right-left-.75),Math.max(0,bottom-top-.75));
 }

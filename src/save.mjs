@@ -8,8 +8,8 @@ export const SAVE_VERSION = 14;
 const MAX_TEXT = 32768;
 const MAX_SAFE_RESOURCE = 10000;
 const ENVELOPE_KEYS = ['version', 'mode', 'state'];
-const GAME_KEYS = ['seed', 'map', 'turn', 'hero', 'settlement', 'resources', 'seen', 'pendingEncounter', 'resolvedEncounters', 'status'];
-const STATE_KEYS = ['seed', 'turn', 'hero', 'settlement', 'resources', 'seen', 'pendingEncounter', 'resolvedEncounters', 'status'];
+const STATE_KEYS = ['seed', 'turn', 'hero', 'settlement', 'resources', 'seen', 'pendingEncounter', 'resolvedEncounters', 'status', 'resolvedSites', 'salvagedSites'];
+const GAME_KEYS = [...STATE_KEYS, 'map', 'sites'];
 const HERO_KEYS = ['x', 'y', 'moves', 'level', 'experience', 'upgrades'];
 const UPGRADE_KEYS = ['command', 'scout'];
 const SETTLEMENT_KEYS = ['x', 'y', 'buildings', 'troops'];
@@ -30,7 +30,7 @@ function exact(value, keys) {
   if (!isRecord(value)) invalid();
   const own = Object.keys(value);
   if (own.length !== keys.length) invalid();
-  for (const name of keys) if (!Object.prototype.hasOwnProperty.call(value, name)) invalid();
+  for (const name of keys) if (!Object.hasOwn(value, name)) invalid();
   return value;
 }
 function sameMap(actual, expected) {
@@ -100,7 +100,7 @@ function requireReveal(seen, x, y, maxCell) {
 function normalizeState(raw, gameInput, rivalMode) {
   const mapSize=MAP_SIZE, maxCell=MAP_SIZE-1, center=CENTER;
   const turnLimit=TURN_LIMIT, rivalGoal=RIVAL_GOAL, rivalAcceleration=RIVAL_ACCELERATION_TURN;
-  exact(raw, [...(gameInput ? GAME_KEYS : STATE_KEYS), 'resolvedSites', 'salvagedSites', ...(gameInput?['sites']:[]), ...(rivalMode ? ['rival'] : [])]);
+  exact(raw, [...(gameInput ? GAME_KEYS : STATE_KEYS), ...(rivalMode ? ['rival'] : [])]);
 
   const seed = raw.seed;
   if (!isIntegerIn(seed, 0, MAX_SEED)) invalid();
@@ -144,7 +144,6 @@ function normalizeState(raw, gameInput, rivalMode) {
     if(encounterAt(seed,tile.x,tile.y,mapSize)&&!resolved.set.has(tile.text))invalid();
     if(!salvage.set.has(tile.text))experience+=SITE_REWARDS[sites[tile.text]].experience;
   }
-  const resolvedSites=visited.items.map(tile=>tile.text);
   if (hero.experience !== experience) invalid();
 
   let pendingEncounter = null;
@@ -186,7 +185,7 @@ function normalizeState(raw, gameInput, rivalMode) {
       if (map[tile.y][tile.x] === 'water' || tile.text === key(center, center)) invalid();
       if (tile.text === key(hero.x, hero.y) && !pendingEncounter && status !== 'defeat') invalid();
     }
-    rival = claims.items.map(tile => tile.text);
+    rival = [...claims.set];
     if (status === 'playing' && rival.length >= rivalGoal) invalid();
   }
   const unresolvedHero = encounterAt(seed, hero.x, hero.y, mapSize) && !resolved.set.has(key(hero.x, hero.y));
@@ -206,75 +205,20 @@ function normalizeState(raw, gameInput, rivalMode) {
     hero,
     settlement,
     resources,
-    seen: seen.items.map((tile) => tile.text),
+    seen: [...seen.set],
     pendingEncounter,
-    resolvedEncounters: resolved.items.map((tile) => tile.text),
+    resolvedEncounters: [...resolved.set],
     status,
-    sites, resolvedSites, salvagedSites:[...salvage.set],
+    sites, resolvedSites: [...visited.set], salvagedSites: [...salvage.set],
     ...(rivalMode ? { rival } : {})
-  };
-}
-
-function projectSave(state) {
-  const hero = state.hero;
-  const settlement = state.settlement;
-  const resources = state.resources;
-  const pending = state.pendingEncounter;
-  return {
-    version: SAVE_VERSION,
-    mode: state.rival ? 'rival' : 'classic',
-    state: {
-      seed: state.seed,
-      turn: state.turn,
-      hero: {
-        x: hero.x,
-        y: hero.y,
-        moves: hero.moves,
-        level: hero.level,
-        experience: hero.experience,
-        upgrades: {
-          command: hero.upgrades.command,
-          scout: hero.upgrades.scout
-        }
-      },
-      settlement: {
-        buildings: {
-          farm: settlement.buildings.farm,
-          lumberMill: settlement.buildings.lumberMill,
-          barracks: settlement.buildings.barracks
-        },
-        troops: settlement.troops,
-        x: settlement.x,
-        y: settlement.y
-      },
-      resources: {
-        food: resources.food,
-        wood: resources.wood,
-        gold: resources.gold
-      },
-      seen: state.seen.slice(),
-      pendingEncounter: pending === null ? null : {
-        strength: pending.strength,
-        rewardGold: pending.rewardGold,
-        experience: pending.experience,
-        x: pending.x,
-        y: pending.y,
-        fromX: pending.fromX,
-        fromY: pending.fromY
-      },
-      resolvedEncounters: state.resolvedEncounters.slice(),
-      status: state.status,
-      resolvedSites:state.resolvedSites.slice(),
-      salvagedSites:state.salvagedSites.slice(),
-      ...(state.rival ? { rival: state.rival.slice() } : {})
-    }
   };
 }
 
 export function encodeSave(state) {
   try {
-    const clean = normalizeState(state, true, Object.hasOwn(state,'rival'));
-    const text = JSON.stringify(projectSave(clean));
+    const rival = Object.hasOwn(state, 'rival');
+    const { map, sites, ...saved } = normalizeState(state, true, rival);
+    const text = JSON.stringify({ version: SAVE_VERSION, mode: rival ? 'rival' : 'classic', state: saved });
     decodeSave(text);
     return text;
   } catch {

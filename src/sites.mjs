@@ -1,3 +1,4 @@
+import {reachableTiles, tileRank} from './map.mjs';
 import {encounterAt} from './combat.mjs';
 import {centerForSize} from './rules.mjs';
 
@@ -9,29 +10,19 @@ export const SITE_REWARDS=Object.freeze({
  mine:Object.freeze({gold:2,wood:6,experience:0})
 });
 
-function rank(seed,x,y,salt){
- let h=(seed^Math.imul(x+1,0x9e3779b1)^Math.imul(y+1,0x85ebca6b)^salt)>>>0;
- h=Math.imul(h^(h>>>16),0x7feb352d);
- h=Math.imul(h^(h>>>15),0x846ca68b);
- return (h^(h>>>16))>>>0;
-}
-
 // Frozen living-world placement. Only four-way reachable land is eligible.
 export function createSites(map,seed){
- const size=map.length,c=centerForSize(size),queue=[[c,c]],visited=new Set([c+','+c]),cells=[];
- for(let i=0;i<queue.length;i++){
-  const [x,y]=queue[i];
-  if(Math.max(Math.abs(x-c),Math.abs(y-c))>1)cells.push({x,y,key:x+','+y,distance:Math.abs(x-c)+Math.abs(y-c),guard:!!encounterAt(seed,x,y,size)});
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-   const nx=x+dx,ny=y+dy,key=nx+','+ny;
-   if(map[ny]?.[nx]===undefined||map[ny][nx]==='water'||visited.has(key))continue;
-   visited.add(key);queue.push([nx,ny]);
-  }
+ const size=map.length,c=centerForSize(size),cells=[];
+ const land=reachableTiles(c,c,(x,y)=>map[y]?.[x]!==undefined && map[y][x]!=='water');
+ for(const [x,y] of land){
+  if(Math.max(Math.abs(x-c),Math.abs(y-c))<=1)continue;
+  cells.push({x,y,key:x+','+y,distance:Math.abs(x-c)+Math.abs(y-c),guard:!!encounterAt(seed,x,y,size)});
  }
  const sites={};
  for(const [index,kind] of Object.keys(SITE_REWARDS).entries()){
   const eligible=cells.filter(p=>p.guard===(kind==='cave')&&!Object.hasOwn(sites,p.key));
-  const order=(a,b)=>rank(seed,a.x,a.y,index+13)-rank(seed,b.x,b.y,index+13)||a.y-b.y||a.x-b.x;
+  const siteSeed=seed^(index+13);
+  const order=(a,b)=>tileRank(siteSeed,a.x,a.y)-tileRank(siteSeed,b.x,b.y)||a.y-b.y||a.x-b.x;
   eligible.sort((a,b)=>a.distance-b.distance||order(a,b));
   const near=eligible.shift();
   if(near)sites[near.key]=kind;
