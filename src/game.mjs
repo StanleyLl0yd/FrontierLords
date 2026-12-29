@@ -18,6 +18,9 @@ function reveal(map, seen, x, y) {
   }
   return [...next];
 }
+function canAct(state) {
+  return state.status==='playing' && !state.pendingEncounter;
+}
 function heroUpgrades(state) {
   return {command:0,scout:0,...state.hero.upgrades};
 }
@@ -29,7 +32,7 @@ export function newGame(seed=42, rival=false) {
     pendingEncounter:null,resolvedEncounters:[],status:'playing',sites:createSites(map,seed),resolvedSites:[],salvagedSites:[],...(rival?{rival:[]}: {})};
 }
 export function moveHero(state,dx,dy) {
-  if (state.status !== 'playing' || state.pendingEncounter || !Number.isInteger(dx) || !Number.isInteger(dy) ||
+  if (!canAct(state) || !Number.isInteger(dx) || !Number.isInteger(dy) ||
       Math.abs(dx)+Math.abs(dy)!==1 || state.hero.moves===0) return state;
   const x=state.hero.x+dx,y=state.hero.y+dy;
   if (!inside(state.map,x,y) || state.map[y][x]==='water') return state;
@@ -49,60 +52,58 @@ function reclaim(state) {
 function expandRival(state) {
   const claimed=new Set(state.rival),seen=new Set(state.seen);
   const size=mapSize(state);
-  const c=CENTER;
-  const candidates=[];
+  let frontier, edge;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const k=key(x,y),terrain=state.map[y][x];
     if(terrain==='water'||seen.has(k)||claimed.has(k))continue;
-    const adjacent=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>claimed.has(key(x+dx,y+dy)));
-    if(claimed.size?!adjacent:Math.min(x,y,size-1-y,size-1-x)>0)continue;
-    candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-c)-Math.abs(y-c)});
-  }
-  candidates.sort((a,b)=>b.score-a.score);
-  if(!candidates.length&&claimed.size){
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-      const k=key(x,y),terrain=state.map[y][x];
-      if(terrain==='water'||seen.has(k)||claimed.has(k)||Math.min(x,y,size-1-y,size-1-x)>0)continue;
-      candidates.push({k,score:(terrain==='plains'?0:20)-Math.abs(x-c)-Math.abs(y-c)});
+    const score=(terrain==='plains'?0:20)-Math.abs(x-CENTER)-Math.abs(y-CENTER);
+    // Keep the first tile in row order on ties.
+    if(claimed.has(key(x+1,y)) || claimed.has(key(x-1,y)) ||
+       claimed.has(key(x,y+1)) || claimed.has(key(x,y-1))){
+      if(!frontier || score>frontier.score)frontier={k,score};
+    }else if(x===0 || y===0 || x===size-1 || y===size-1){
+      if(!edge || score>edge.score)edge={k,score};
     }
-    candidates.sort((a,b)=>b.score-a.score);
   }
-  return candidates.length?[...claimed,candidates[0].k]:state.rival;
+  const best=frontier ?? edge;
+  return best?[...claimed,best.k]:state.rival;
 }
 function applySettlementOrder(state,result) {
   return result.ok ? {...state,settlement:result.settlement,resources:result.resources} : state;
 }
 export function buildStructure(state,type) {
-  return state.status==='playing' && !state.pendingEncounter ? applySettlementOrder(state,build(state.settlement,state.resources,type)) : state;
+  return canAct(state) ? applySettlementOrder(state,build(state.settlement,state.resources,type)) : state;
 }
 export function recruitTroop(state) {
-  return state.status==='playing' && !state.pendingEncounter ? applySettlementOrder(state,recruit(state.settlement,state.resources)) : state;
+  return canAct(state) ? applySettlementOrder(state,recruit(state.settlement,state.resources)) : state;
 }
 export function heroUpgradePoints(state) {
   const upgrades=heroUpgrades(state);
   return state.hero.level-1-upgrades.command-upgrades.scout;
 }
 export function chooseHeroUpgrade(state,type) {
-  if (state.status!=='playing' || state.pendingEncounter || (type!=='command' && type!=='scout') ||
+  if (!canAct(state) || (type!=='command' && type!=='scout') ||
       heroUpgradePoints(state)<=0) return state;
   const upgrades=heroUpgrades(state);
   return {...state,hero:{...state.hero,upgrades:{...upgrades,[type]:upgrades[type]+1}}};
 }
 export function endTurn(state) {
-  if (state.status!=='playing' || state.pendingEncounter) return state;
+  if (!canAct(state)) return state;
   const resources=resolveProduction(state.resources,settlementProduction(state.settlement),settlementUpkeep(state.settlement));
   const won=meetsObjective(state.seen.length,resources,state.settlement,state.hero);
   let rival=state.rival && expandRival(state);
-  const accel=RIVAL_ACCELERATION_TURN;
-  const rg=RIVAL_GOAL;
-  if(rival&&state.turn>=accel&&rival.length<rg)rival=expandRival({...state,rival});
-  const tl=TURN_LIMIT;
-  const status=resources.food===0?'defeat':won?'victory':state.turn>=tl||rival?.length>=rg?'defeat':'playing';
+  if(rival && state.turn>=RIVAL_ACCELERATION_TURN && rival.length<RIVAL_GOAL){
+    rival=expandRival({...state,rival});
+  }
+  let status='playing';
+  if(resources.food===0)status='defeat';
+  else if(won)status='victory';
+  else if(state.turn>=TURN_LIMIT || rival?.length>=RIVAL_GOAL)status='defeat';
   const moves=BASE_MOVES+heroUpgrades(state).scout;
   return {...state,resources,status,turn:state.turn+1,hero:{...state.hero,moves},...(rival?{rival}: {})};
 }
 export function gatherFood(state) {
-  if(state.status!=='playing' || state.pendingEncounter || state.hero.moves===0) return state;
+  if(!canAct(state) || state.hero.moves===0) return state;
   const {x,y}=state.hero;
   if(!['forest','plains'].includes(state.map[y][x])) return state;
   return {...state,hero:{...state.hero,moves:state.hero.moves-1},
@@ -135,7 +136,7 @@ export function retreatEncounter(state) {
 }
 export function investigateSite(state,choice='investigate'){
  if(choice!=='investigate'&&choice!=='salvage')return state;
- if(state.status!=='playing'||state.pendingEncounter||state.hero.moves===0)return state;
+ if(!canAct(state)||state.hero.moves===0)return state;
  const kind=availableSite(state);
  if(!kind)return state;
  const coordinate=key(state.hero.x,state.hero.y);
@@ -157,7 +158,7 @@ export function marketOffer(state,type){
  return null;
 }
 export function trade(state,type){
- if(state.status!=='playing'||state.pendingEncounter||state.hero.moves<TRADE_ACTIONS)return state;
+ if(!canAct(state)||state.hero.moves<TRADE_ACTIONS)return state;
  const offer=marketOffer(state,type);
  if(!offer)return state;
  const {pay,cost,get,amount}=offer,r=state.resources;

@@ -18,7 +18,7 @@ Art direction: original detailed painterly 2D medieval fantasy, natural proporti
 
 World: one 21×21 clustered map generator with deterministic explicit seeds and random playable starts. Explore 225 cells, accumulate 130 wood and 180 gold, build one of each structure, retain two troops and allocate two hero upgrades by the end of turn 50. The rival wins at 62 claims unless the player wins on the same turn. Developed strategies should win in about 35–50 turns. Slow play should risk losing to time or the rival. Measure session duration on physical devices.
 
-Owner policy: until players are announced, keep one format (v13, explicit Classic or Rival mode), generator and rule set. Replace unsupported or damaged saves with a fresh game and a short localized notice. Preserve concurrent-tab and storage-access protections. Automated qualification permits the next milestone while manual acceptance or release is pending.
+Owner policy: until players are announced, keep one format (v14, explicit Classic or Rival mode), generator and rule set. Replace unsupported or damaged saves with a fresh game and a short localized notice. Preserve concurrent-tab and storage-access protections. Automated qualification permits the next milestone while manual acceptance or release is pending.
 
 Movement costs one action for plains and two for hills or forest, capped by remaining actions if positive. Direction buttons show the actual deduction. Each Scout rank adds one action starting next turn. Each Command rank adds one strength and reduces effective enemy strength by one for calculating losses on victory (one troop per four remaining strength, minimum zero).
 

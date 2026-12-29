@@ -10,7 +10,13 @@ import {createMapRenderer,drawMarker,drawFutureObject} from './map-art.mjs';
 import {isPlayableMap} from './src/map.mjs';
 import {availableSite,SITE_REWARDS,SALVAGE} from './src/sites.mjs';
 const el=id=>document.getElementById(id);
-if(!el('market-info')||el('scenario-seed')||!el('language')||!el('scenario-mode')||!el('text-map')||!el('food-stock')||!el('recruit-reason')||!el('map-fallback')||!el('map-details')||!el('objective-description')||!el('objective-development')||!el('map-viewport')||!el('minimap')||!el('map-navigation')||!el('zoom-in')||!el('zoom-out')||!el('center-hero')||!el('map-touch-mode')||!el('site-panel')||!el('investigate')||!el('salvage')){
+const requiredIds=[
+ 'market-info','language','scenario-mode','text-map','food-stock','recruit-reason',
+ 'map-fallback','map-details','objective-description','objective-development','map-viewport',
+ 'minimap','map-navigation','zoom-in','zoom-out','center-hero','map-touch-mode',
+ 'site-panel','investigate','salvage'
+];
+if(el('scenario-seed') || requiredIds.some(id=>!el(id))){
  const notice=el('message');
  if(notice)notice.textContent='Game update in progress. Reload the page. / Игра обновляется. Перезагрузите страницу.';
  throw new Error('incompatible page revision');
@@ -196,8 +202,8 @@ function render(){
   b.disabled=next===state;
   b.textContent=t(b.dataset.text)+(b.disabled?'':' (−'+(h.moves-next.hero.moves)+')');
  }
- el('gather').disabled=state.status!=='playing'||!!state.pendingEncounter||h.moves===0||!['forest','plains'].includes(state.map[h.y][h.x]);
- el('end').disabled=state.status!=='playing'||!!state.pendingEncounter;
+ el('gather').disabled=gatherFood(state)===state;
+ el('end').disabled=!!blockedReason();
  el('upgrade-points').textContent=t('hero.points',heroUpgradePoints(state),h.upgrades.command,h.upgrades.scout);
  for(const b of upgradeButtons)b.disabled=chooseHeroUpgrade(state,b.dataset.upgrade)===state;
  const e=state.pendingEncounter;

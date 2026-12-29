@@ -20,11 +20,7 @@ function validateSeed(seed) {
   }
 }
 
-export function maxRevealedTiles(map) {
-  const width = map[0].length;
-  const height = map.length;
-  const startX = Math.floor(width / 2);
-  const startY = Math.floor(height / 2);
+export function reachableTiles(startX, startY, canEnter) {
   const reached = new Set([startX + ',' + startY]);
   const queue = [[startX, startY]];
   for (let index = 0; index < queue.length; index += 1) {
@@ -33,15 +29,23 @@ export function maxRevealedTiles(map) {
       const nx = x + dx;
       const ny = y + dy;
       const key = nx + ',' + ny;
-      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-      if (reached.has(key) || map[ny][nx] === 'water') continue;
+      if (reached.has(key) || !canEnter(nx, ny)) continue;
       reached.add(key);
       queue.push([nx, ny]);
     }
   }
+  return queue;
+}
+
+export function maxRevealedTiles(map) {
+  const width = map[0].length;
+  const height = map.length;
+  const startX = Math.floor(width / 2);
+  const startY = Math.floor(height / 2);
+  const land = reachableTiles(startX, startY, (x, y) =>
+    x >= 0 && x < width && y >= 0 && y < height && map[y][x] !== 'water');
   const revealed = new Set();
-  for (const key of reached) {
-    const [x, y] = key.split(',').map(Number);
+  for (const [x, y] of land) {
     for (let dy = -1; dy <= 1; dy += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         const nx = x + dx;
@@ -60,11 +64,14 @@ export function isPlayableMap(map,explored=OBJECTIVE.explored) {
 }
 
 // Smooth lattice noise yields connected forests, ridges and shorelines.
-function lattice(seed, x, y) {
+export function tileRank(seed, x, y) {
   let n = (seed ^ Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b)) >>> 0;
   n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
   n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
-  return ((n ^ (n >>> 16)) >>> 0) / 0x100000000;
+  return (n ^ (n >>> 16)) >>> 0;
+}
+function lattice(seed, x, y) {
+  return tileRank(seed, x, y) / 0x100000000;
 }
 function noise(seed, x, y, scale) {
   const gx = Math.floor(x / scale), gy = Math.floor(y / scale);

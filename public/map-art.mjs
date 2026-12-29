@@ -35,17 +35,6 @@ function softEllipse(ctx, x, y, rx, ry, rotation, fill) {
   ctx.fill();
 }
 
-function strokeCurve(ctx, points, stroke, width, cap = 'round') {
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = width;
-  ctx.lineCap = cap;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(points[0][0], points[0][1]);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
-  ctx.stroke();
-}
-
 function drawGrassTuft(ctx, x, y, s, dark = false) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = dark ? 'rgba(42, 66, 30, 0.85)' : 'rgba(70, 102, 48, 0.82)';
